@@ -72,6 +72,7 @@ Créer, modifier, consulter (fiche avec ses véhicules, interventions et rendez-
 Règles d'immatriculation :
 - FR : SIV `AB-123-CD` ; ancien format `123 ABC 45` toléré ❓.
 - LU : 2 lettres + 4 chiffres (`AB 1234`), validé par `^[A-Z]{2}[0-9]{4}$` après normalisation.
+- **Détection automatique du pays** : le pays n'est plus choisi à la main, il découle du format saisi (SIV `AB-123-CD` ou ancien format `123 ABC 45` → France ; 2 lettres + 4 chiffres → Luxembourg). Les formats ne se chevauchent jamais. Seules les plaques qui ne correspondent à aucun de ces formats sont refusées ; un message apparaît en direct dès que la saisie ne peut plus devenir une plaque valide.
 - Normalisation (majuscules, sans séparateurs) pour la recherche et l'unicité ; avertissement si la plaque existe déjà.
 
 Un véhicule appartient à **un client** ; un client peut avoir **plusieurs véhicules** ; le propriétaire peut changer, l'historique reste attaché au véhicule.
