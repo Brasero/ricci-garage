@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPlate, normalizePlate, validatePlate, validateVin } from '../shared/plate'
+import { checkPlate, couldBecomePlate, detectCountry, detectPlate, formatPlate, normalizePlate, validatePlate, validateVin } from '../shared/plate'
 import { normalizePhone, validateEmail, validatePhone } from '../shared/phone'
 import { searchAll } from '../shared/search'
 import { deviceAccepts, serverAccepts } from '../shared/sync'
@@ -29,6 +29,59 @@ describe('plaques', () => {
   it('formate', () => {
     expect(formatPlate('FR', 'ab123cd')).toBe('AB-123-CD')
     expect(formatPlate('LU', 'ab1234')).toBe('AB 1234')
+    expect(formatPlate('FR', '123abc45')).toBe('123 ABC 45')
+    expect(formatPlate('FR', '1234ab2a')).toBe('1234 AB 2A')
+  })
+  it("détecte le pays d'après le format, sans ambiguïté", () => {
+    expect(detectCountry('AB 1234')).toBe('LU')
+    expect(detectCountry('ab1234')).toBe('LU')
+    expect(detectCountry(' ab-1234 ')).toBe('LU')
+    expect(detectCountry('AB-123-CD')).toBe('FR')
+    expect(detectCountry('ab123cd')).toBe('FR')
+    expect(detectCountry('123 ABC 45')).toBe('FR')
+    expect(detectCountry('1234 AB 2A')).toBe('FR')
+    expect(detectCountry('12 A 971')).toBe('FR')
+    expect(detectPlate('ab123cd')).toMatchObject({ country: 'FR', kind: 'SIV', formatted: 'AB-123-CD' })
+    expect(detectPlate('123abc45')).toMatchObject({ country: 'FR', kind: 'FNI', formatted: '123 ABC 45' })
+    expect(detectPlate('ab1234')).toMatchObject({ country: 'LU', kind: 'LU', formatted: 'AB 1234' })
+  })
+  it('les formats français et luxembourgeois ne se chevauchent jamais (essais aléatoires)', () => {
+    const alphabet = 'AB2C9D1E7FG0'.split('')
+    let seed = 12345
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32
+    let seen = { FR: 0, LU: 0 }
+    for (let i = 0; i < 40000; i++) {
+      const len = 4 + Math.floor(rnd() * 5)
+      let s = ''
+      for (let k = 0; k < len; k++) s += alphabet[Math.floor(rnd() * alphabet.length)]
+      const fr = validatePlate('FR', s).ok
+      const lu = validatePlate('LU', s).ok
+      expect(fr && lu, s).toBe(false)
+      if (fr) seen.FR++
+      if (lu) seen.LU++
+    }
+    expect(seen.FR).toBeGreaterThan(20)
+    expect(seen.LU).toBeGreaterThan(20)
+  })
+  it('checkPlate : accepte tout format reconnu, ne refuse que le reste', () => {
+    for (const ok of ['AB 1234', 'ab1234', 'AB-123-CD', '123 ABC 45', '1234 AB 2B']) expect(checkPlate(ok).ok, ok).toBe(true)
+    const luCheck = checkPlate('ab 1234')
+    expect(luCheck.ok && luCheck.plate.country).toBe('LU')
+    for (const bad of ['', 'AB 123', 'AB 12345', 'ABC 123', 'ABC-123-DE', 'A-123-CD', 'AB-12-CD', '1234', '12-AB', 'AB1234CD', 'ZZ ZZ ZZ']) {
+      expect(checkPlate(bad).ok, bad).toBe(false)
+    }
+    const empty = checkPlate('  ')
+    expect(!empty.ok && empty.error).toMatch(/obligatoire/)
+    const bad = checkPlate('XYZ')
+    expect(!bad.ok && bad.error).toMatch(/Format non reconnu/)
+  })
+  it("couldBecomePlate : signale seulement ce qui ne pourra jamais devenir une plaque", () => {
+    for (const ok of ['', 'A', 'AB', 'AB1', 'AB12', 'AB123', 'AB123C', 'AB1234', '1', '123', '123A', '123AB', '123ABC', '123ABC4', '1234AB2', '1234AB2A', '12A97']) {
+      expect(couldBecomePlate(ok), ok).toBe(true)
+    }
+    for (const dead of ['ABC', 'ABCD', 'AB12345', 'AB123CDE', '12345', 'AB1234C', 'A1', '1234ABCD', '123ABC999']) {
+      expect(couldBecomePlate(dead), dead).toBe(false)
+    }
   })
   it('VIN', () => {
     expect(validateVin('WVWZZZ1JZXW000001')).toBe(true)

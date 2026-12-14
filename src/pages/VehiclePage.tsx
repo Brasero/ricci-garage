@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { validatePlate, validateVin, type Country } from '../../shared/plate'
+import { checkPlate, couldBecomePlate, detectPlate, PLATE_FORMATS_HELP, validateVin } from '../../shared/plate'
 import { MOTORISATIONS, type Motorisation, type Vehicle } from '../../shared/types'
 import { db, type Row } from '../db'
 import { computeTotals, formatEuros } from '../../shared/money'
@@ -75,13 +75,23 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
   const text = (k: 'marque' | 'modele' | 'motorisationDetail' | 'plate' | 'couleur' | 'miseEnCirculation' | 'vin' | 'dernierCT' | 'notes') =>
     (e: { target: { value: string } }) => patch(k, e.target.value)
 
+  // Détection automatique : le pays suit le format de la plaque saisie ; on ne signale une erreur que si aucun format ne peut correspondre.
+  const detected = detectPlate(f.plate)
+  const plateImpossible = !!f.plate.trim() && !detected && !couldBecomePlate(f.plate)
+  const onPlate = (value: string) => {
+    patch('plate', value)
+    const d = detectPlate(value)
+    if (d) patch('country', d.country)
+    setErrors((p) => ({ ...p, plate: undefined }))
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     const errs: typeof errors = {}
     if (!f.clientId) errs.clientId = 'Choisissez le propriétaire.'
     if (!f.marque.trim()) errs.marque = 'La marque est obligatoire.'
     if (!f.modele.trim()) errs.modele = 'Le modèle est obligatoire.'
-    const pv = validatePlate(f.country, f.plate)
+    const pv = checkPlate(f.plate)
     if (!pv.ok) errs.plate = pv.error
     if (f.vin.trim() && !validateVin(f.vin)) errs.vin = 'N° de châssis invalide (17 caractères, sans I, O ni Q).'
     if (f.km !== null && (!Number.isFinite(f.km) || f.km < 0)) errs.km = 'Kilométrage invalide.'
@@ -94,7 +104,7 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
         return
       }
     }
-    const id = await saveVehicle(f, existing)
+    const id = await saveVehicle({ ...f, country: pv.ok ? pv.plate.country : f.country }, existing)
     if (existing) guard.saved((await db.vehicles.get(id))!.updatedAt)
     toast('Véhicule enregistré')
     goBack() // toujours la page précédente
@@ -119,19 +129,22 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
 
       <div className="panel">
         <h3><Icon name="car" size={18} /> Immatriculation</h3>
-        <fieldset className="field">
-          <legend className="field-label">Pays de la plaque *</legend>
-          <div className="segmented">
-            {(['FR', 'LU'] as Country[]).map((c) => (
-              <button key={c} type="button" className={f.country === c ? 'on' : ''} onClick={() => patch('country', c)}>
-                {c === 'FR' ? '🇫🇷 France' : '🇱🇺 Luxembourg'}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <Field label="Immatriculation *" error={errors.plate} hint={f.country === 'LU' ? 'Ex. AB 1234' : 'Ex. AB-123-CD'}>
-          <input className="plate-input" value={f.plate} onChange={text('plate')} autoCapitalize="characters" autoComplete="off" />
+        <Field
+          label="Immatriculation *"
+          error={errors.plate ?? (plateImpossible ? `Format non reconnu. Formats acceptés — ${PLATE_FORMATS_HELP}.` : undefined)}
+          hint="Le pays (France ou Luxembourg) est détecté automatiquement d'après le format."
+        >
+          <input className="plate-input" value={f.plate} onChange={(e) => onPlate(e.target.value)} autoCapitalize="characters" autoComplete="off" />
         </Field>
+        {detected && (
+          <div className="plate-detect" role="status">
+            <PlateBadge vehicle={{ plate: detected.formatted, country: detected.country }} />
+            <span>
+              <strong>{detected.country === 'LU' ? 'Luxembourg' : 'France'}</strong> détecté
+              {detected.kind === 'FNI' ? ' (ancien format)' : ''}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="panel">

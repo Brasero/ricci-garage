@@ -453,3 +453,6 @@ h2.today { color: var(--primary); }
 .ico.echeance { background: var(--warn-soft); color: var(--warn); }
 .icon.flip { transform: scaleX(-1); }
 .agenda-item > span[aria-hidden]:not(.ico) { display: none; }
+
+.plate-detect { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-top: -4px; background: var(--ok-soft); color: var(--ok); border-radius: var(--r-ctl); font-size: 0.9rem; }
+.plate-detect .plate { box-shadow: none; }

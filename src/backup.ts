@@ -1,4 +1,4 @@
-import { validatePlate } from '../shared/plate'
+import { detectPlate } from '../shared/plate'
 import { ECHEANCE_TYPES, INTERVENTION_TYPES, RDV_STATUTS, STATUTS, type Client, type Echeance, type Intervention, type RendezVous, type Settings, type Vehicle } from '../shared/types'
 import { db } from './db'
 import { requestSync } from './sync'
@@ -32,7 +32,7 @@ export async function importAll(file: unknown): Promise<number> {
   for (const v of f.vehicles) {
     checkBase(v, 'véhicule')
     const x = v as Vehicle
-    if (typeof x.clientId !== 'string' || typeof x.plate !== 'string' || !validatePlate(x.country, x.plate).ok) throw new Error('véhicule invalide dans le fichier')
+    if (typeof x.clientId !== 'string' || typeof x.plate !== 'string' || !detectPlate(x.plate)) throw new Error('véhicule invalide dans le fichier (immatriculation non reconnue)')
   }
   const interventions = f.interventions === undefined ? [] : f.interventions
   if (!Array.isArray(interventions)) throw new Error('interventions invalides dans le fichier')
@@ -94,7 +94,7 @@ export async function importAll(file: unknown): Promise<number> {
     for (const v of f.vehicles as Vehicle[]) {
       const local = await db.vehicles.get(v.id)
       if (local && local.updatedAt >= v.updatedAt) continue
-      await db.vehicles.put({ ...v, dirty: 1 })
+      await db.vehicles.put({ ...v, country: detectPlate(v.plate)!.country, dirty: 1 }) // pays recalculé d'après la plaque
       n++
     }
   })

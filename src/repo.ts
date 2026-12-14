@@ -1,4 +1,4 @@
-import { formatPlate, normalizePlate } from '../shared/plate'
+import { detectPlate, formatPlate, normalizePlate } from '../shared/plate'
 import { normalizePhone } from '../shared/phone'
 import { normalizeText } from '../shared/text'
 import { SETTINGS_ID, withDefaults } from '../shared/settings'
@@ -44,6 +44,8 @@ export async function saveVehicle(input: VehicleInput, existing?: Row<Vehicle>):
     ...input,
     marque: input.marque.trim(),
     modele: input.modele.trim(),
+    // Le pays découle toujours du format de la plaque (détection automatique) ; `input.country` ne sert que si rien n'est reconnu.
+    country: detectPlate(input.plate)?.country ?? input.country,
     plate: formatPlate(input.country, input.plate),
     plateNorm: normalizePlate(input.plate),
     vin: input.vin.toUpperCase().replace(/\s+/g, ''),
