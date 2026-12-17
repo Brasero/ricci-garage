@@ -12,6 +12,7 @@
     "db:migrate:local": "wrangler d1 migrations apply ricci-garage --local",
     "db:migrate:remote": "wrangler d1 migrations apply ricci-garage --remote",
     "deploy": "npm run build && wrangler deploy",
+    "import:notices": "node scripts/import-notices.mjs",
     "import:obd": "node scripts/import-obd.mjs"
   },
   "dependencies": {

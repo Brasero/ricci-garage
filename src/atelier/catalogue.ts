@@ -1,5 +1,6 @@
 import { brands } from '../../shared/brands'
 import { normalizeText, tokenize } from '../../shared/text'
+import { editions, matchesEdition } from './notices'
 import { summaries } from './obdFrench'
 import raw from './obdex.tsv?raw'
 
@@ -17,7 +18,7 @@ export type Entry = {
   model?: string
   url?: string
   embedded?: boolean
-  edition?: { from: string; to: string }
+  edition?: { from: string; to: string; generation?: string; web?: string }
 }
 
 const notices: Record<string, string> = {
@@ -51,28 +52,8 @@ const modelGuides = [
   ['Volkswagen', 'Golf', 'vw/golf'],
 ]
 
-// Périodes de première immatriculation publiées par Renault pour la Clio 5 phase 2.
-// https://www.user-manual.renault.com/fr/edition-period/list/model/98
-const clioEditions = [
-  ['2023-06-02', '2025-03-16', 'Clio_5_ph2_-_1457-3_FRA.pdf'],
-  ['2025-03-17', '2025-09-14', 'GUI_NU_REN_BJAPH2_1457_4_0_LHD-RHD_PRNT-fr-FR.pdf'],
-  ['2025-09-15', '2026-03-16', 'GUI_NU_REN_BJAPH2_1457_5_0_LHD-RHD_PRNT-fr-FR.pdf'],
-  ['2026-03-17', '', 'GUI_NU_REN_BJAPH2_1457_6_0_LHD-RHD_PRNT-fr-FR.pdf'],
-]
-const formatDate = (date: string) => date.split('-').reverse().join('/')
-
 export const guides: Entry[] = [
-  ...clioEditions.map(([from, to, file]) => ({
-    id: 'notice-clio-5-' + from,
-    brand: 'Renault',
-    model: 'Clio',
-    title:
-      'Notice Renault Clio 5 phase 2 · ' + (to ? formatDate(from) + ' au ' + formatDate(to) : 'depuis le ' + formatDate(from)),
-    detail: 'Renault · PDF constructeur · Vérifiez la génération',
-    url: 'https://www.user-manual.renault.com/sites/renault/files/' + file,
-    embedded: true,
-    edition: { from, to },
-  })),
+  ...editions,
   ...Object.entries(notices).map(([brand, url]) => ({
     id: 'notice-' + makeKey(brand),
     title: 'Manuel du véhicule · ' + brand,
@@ -213,18 +194,16 @@ export function filterEntries<T extends Entry>(entries: T[], query: string) {
 }
 
 export function guidesFor(brand: string, model: string, registration = '') {
-  // Marque et modèle servent à classer les ressources, sans déduire une version du seul millésime.
-  const dated = /^\d{4}-\d{2}-\d{2}$/.test(registration)
-  const rank = (g: Entry) => (model && g.model ? 4 : 0) + (brand && g.brand ? 2 : 0) + Number(!!g.embedded && !!model)
+  const name = ' ' + normalizeText(model).replace(/^modele /, 'model ') + ' '
+  const make = makeKey(brand)
+  const rank = (g: Entry) =>
+    (model && g.model ? 4 : 0) + (brand && g.brand ? 2 : 0) + Number(!!g.embedded && !!model) - Number(!!g.edition && !model)
   return guides
-    .filter(
-      (g) =>
-        (!g.edition || !dated || (registration >= g.edition.from && (!g.edition.to || registration <= g.edition.to))) &&
-        (!g.edition || !/\bclio\s*(?:i{1,3}|iv|vi|[1-46](?![.,]\d))\b/i.test(model)) &&
-        (!brand || !g.brand || makeKey(g.brand) === makeKey(brand)) &&
-        (!model ||
-          !g.model ||
-          (' ' + normalizeText(model).replace(/^modele /, 'model ') + ' ').includes(' ' + normalizeText(g.model) + ' ')),
-    )
-    .sort((a, b) => rank(b) - rank(a))
+    .filter((g) => {
+      if (make && g.brand && makeKey(g.brand) !== make) return false
+      if (g.edition) return matchesEdition(g, model, registration)
+      if (g.model === 'C3' && /\b(air ?cross|picasso)\b/.test(name)) return false
+      return !model || !g.model || name.includes(' ' + normalizeText(g.model) + ' ')
+    })
+    .sort((a, b) => rank(b) - rank(a) || (b.edition?.from ?? '').localeCompare(a.edition?.from ?? ''))
 }
