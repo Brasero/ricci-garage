@@ -1,3 +1,4 @@
+import { AccessSettings } from '../Passkeys'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -63,6 +64,7 @@ export function SettingsPage() {
         </div>
       </div>
 
+      <AccessSettings />
       <ReminderSettings />
 
       <h2>Données</h2>
