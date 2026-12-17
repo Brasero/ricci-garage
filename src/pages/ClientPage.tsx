@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { validateEmail, validatePhone } from '../../shared/phone'
+import { normalizePhone, validateEmail, validatePhone } from '../../shared/phone'
 import { db, type Row } from '../db'
 import { archiveClient, findDuplicateClients, fullName, saveClient, type ClientInput } from '../repo'
 import { Icon } from '../components/Icon'
@@ -140,6 +140,7 @@ function ClientForm({ existing }: { existing?: Row<Client> }) {
     )
   }
 
+  const phone = normalizePhone(existing.telephone)
   return (
     <>
       <div className="hero">
@@ -150,8 +151,8 @@ function ClientForm({ existing }: { existing?: Row<Client> }) {
         </div>
       </div>
       <div className="actions fill">
-        <a className="btn primary" href={`tel:${existing.telephone}`}><Icon name="phone" size={18} /> Appeler</a>
-        {existing.email && <a className="btn" href={`mailto:${existing.email}`}><Icon name="mail" size={18} /> Écrire</a>}
+        <a className="btn primary" href={`tel:${phone}`}><Icon name="phone" size={18} /> Appeler</a>
+        <a className="btn" href={`sms:${phone}`}><Icon name="sms" size={18} /> Envoyer un SMS</a>
       </div>
       {guard.stale && <StaleBanner onReload={guard.reloadNow} onKeep={guard.keepMine} />}
 
