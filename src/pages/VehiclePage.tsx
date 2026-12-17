@@ -1,3 +1,4 @@
+import { brands } from '../../shared/brands'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -14,8 +15,6 @@ import { ClientPicker, DateBox, EmptyState, Field, PlateBadge, StaleBanner } fro
 import { useToast } from '../components/Toast'
 import { useGoBack } from '../useGoBack'
 import { useStaleGuard } from '../useStaleGuard'
-
-const BRANDS = ['Alfa Romeo', 'Audi', 'BMW', 'Citroën', 'Cupra', 'Dacia', 'DS', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Jeep', 'Kia', 'Land Rover', 'Mazda', 'Mercedes-Benz', 'Mini', 'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo']
 
 export function VehiclePage() {
   const { id } = useParams()
@@ -151,7 +150,7 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
         <h3><Icon name="wrench" size={18} /> Véhicule</h3>
         <Field label="Marque *" error={errors.marque}>
           <input list="brands" value={f.marque} onChange={text('marque')} />
-          <datalist id="brands">{BRANDS.map((b) => <option key={b} value={b} />)}</datalist>
+          <datalist id="brands">{brands.map((b) => <option key={b} value={b} />)}</datalist>
         </Field>
         <Field label="Modèle *" error={errors.modele}>
           <input value={f.modele} onChange={text('modele')} />
@@ -238,6 +237,7 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
       </div>
       <div className="actions fill">
         <Link className="btn primary" to={`/interventions/nouveau?vehicule=${existing.id}`}><Icon name="wrench" size={18} /> Nouvelle intervention</Link>
+        <Link className="btn soft" to={`/vehicules/${existing.id}/documentation`}><Icon name="book" size={18} /> Documentation</Link>
         <FicheButton vehicle={existing} owner={owner} />
       </div>
       {guard.stale && <StaleBanner onReload={guard.reloadNow} onKeep={guard.keepMine} />}
