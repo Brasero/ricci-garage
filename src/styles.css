@@ -456,3 +456,18 @@ h2.today { color: var(--primary); }
 
 .plate-detect { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-top: -4px; background: var(--ok-soft); color: var(--ok); border-radius: var(--r-ctl); font-size: 0.9rem; }
 .plate-detect .plate { box-shadow: none; }
+
+/* Documentation atelier */
+.tile.library-link { flex-direction: row; align-items: center; margin-top: 10px; }
+.library-link > .icon { margin-left: auto; color: var(--primary); }
+.library > .link { margin-bottom: 10px; }
+.library > .field { margin-bottom: 12px; }
+.library > p:not(.warning), .library .card-main > span, .library-feeds { font-size: 0.9rem; color: var(--text-2); }
+.library .card-main { gap: 5px; }
+.library .card-main > a { align-self: flex-start; font-size: 1rem; }
+.library-feeds, .library-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.library-feeds { justify-content: space-between; }
+.library .favorite { flex: none; box-shadow: none; color: var(--text-2); }
+.library .favorite[aria-pressed=true] { color: var(--primary); background: var(--primary-soft); border-color: transparent; }
+.library .favorite[aria-pressed=true] svg { fill: currentColor; }
+.library .segmented button { padding-inline: 1px; }

@@ -114,6 +114,7 @@ export function HomePage() {
             <Link className="tile" to="/rendez-vous/nouveau"><span className="tile-ico"><Icon name="calendar-plus" /></span>Nouveau rendez-vous</Link>
           </div>
 
+          <Link className="tile library-link" to="/documentation"><span className="tile-ico"><Icon name="book" /></span>Documentation atelier<Icon name="chevron-right" size={18} /></Link>
           <h2>Derniers véhicules modifiés</h2>
           {recent.map((v) => (
             <VehicleCard key={v.id} vehicle={v} owner={ownerOf.get(v.clientId)} onClick={() => nav(`/vehicules/${v.id}`)} />

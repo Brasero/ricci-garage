@@ -20,6 +20,25 @@ Cahier des charges : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md).
 - Limites à connaître : les données de l'appareil restent dans le navigateur (non chiffrées) ; l'écran de code protège l'application, pas un examen technique du téléphone (garder un verrouillage d'écran). L'empreinte locale d'un code court se casse vite : **choisir une phrase de passe d'au moins 12 caractères**. Après un changement d'`APP_PASSWORD`, l'ancien code reste valable hors connexion sur les appareils déjà connectés jusqu'à leur prochaine connexion en ligne (ou « Se déconnecter »).
 - Quota : comme tout passe par le Worker, chaque fichier chargé compte dans les 100 000 requêtes/jour du forfait gratuit ; l'application étant mise en cache sur l'appareil, l'usage prévu en est très loin.
 
+## Documentation atelier
+
+Ouvrir **Documentation atelier** sur l’accueil pour choisir une marque, ou **Documentation** depuis la fiche d’un véhicule. Depuis une intervention, le lien ouvre un autre onglet pour conserver la saisie en cours. L’application peut y redemander le code.
+
+- **Guides** regroupe les notices constructeur, les fiches d’équipementiers et les tutoriels indépendants. Les liens s’ouvrent en ligne, sans transmettre le VIN. Vérifier la génération, le moteur et l’équipement sur le site source. **Copier le VIN** le place dans le presse-papiers à la demande.
+- **OBD** permet de saisir un code générique comme `P0420` ou un mot du libellé. Le dictionnaire communautaire [OBDex](https://github.com/foerbsnavi/obdex) est fourni dans la PWA sous [CC0](https://github.com/foerbsnavi/obdex/blob/main/LICENSE-DATA), avec des traductions françaises partielles. Les codes constructeur et la lecture de la valise dépassent le périmètre de ce dictionnaire.
+- **Rappels** rapproche les alertes de [Safety Gate, Commission européenne, via Huwise](https://public.opendatasoft.com/explore/dataset/healthref-europe-rapex-fr/) (CC0) et de [RappelConso V2, DGCCRF](https://www.data.gouv.fr/datasets/rappelconso-v2-rappels-de-produits) (Licence Ouverte 2.0) par référence. La fiche du véhicule filtre la marque et place en tête les correspondances sur le premier mot du modèle. La recherche textuelle peut manquer des variantes. La date de production peut différer de la première immatriculation. Seul le constructeur peut confirmer la campagne pour un VIN donné. Les dates de relevé indiquent le téléchargement local, les sources peuvent être décalées. Ces alertes sont indépendantes des rappels par email.
+- **Favoris** réunit les références marquées d’une étoile, toutes marques confondues, sur cet appareil. Un favori est visible tant que sa source figure dans le catalogue ou les derniers relevés.
+
+### Coût et fonctionnement hors connexion
+
+Aucun abonnement, secret supplémentaire, traitement serveur, stockage D1/R2 ou tâche planifiée supplémentaire. Les quotas de l’hébergement existant restent applicables. Après installation et mise en cache de la PWA, le catalogue et les codes sont consultables hors connexion. Les documents externes restent chez leurs éditeurs.
+
+À l’ouverture de **Rappels** en ligne, chaque export public est téléchargé directement par le navigateur s’il manque ou date d’au moins 24 h. Le bouton **Actualiser** force une nouvelle tentative. Les requêtes sont identiques pour tous les véhicules, sans identifiants, cookies ni référent. Les sources voient l’adresse IP de l’appareil. Les deux derniers relevés valides sont conservés indépendamment. Les favoris et relevés sont stockés dans IndexedDB sur cet appareil, exclus de la synchronisation et de la sauvegarde. Effacer les données du navigateur les supprime.
+
+### Actualiser le dictionnaire
+
+Exécuter `npm run import:obd` pour reconstruire `src/atelier/obdex.tsv` (date de la source, puis code et intitulé anglais séparés par une tabulation). Vérifier le diff et les traductions dans `src/atelier/catalogue.ts` avant de valider la mise à jour. Le build et les tests utilisent la copie versionnée sans contacter OBDex.
+
 ## Fiche véhicule en PDF (à remettre au client)
 
 Sur la fiche d'un véhicule : bouton **Fiche PDF** (et **Partager la fiche** sur les téléphones qui le permettent). Le PDF est généré **sur l'appareil**, y compris hors connexion, et nommé `Fiche-<plaque>-<date>.pdf`.
