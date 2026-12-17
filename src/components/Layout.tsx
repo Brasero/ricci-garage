@@ -8,12 +8,6 @@ function SyncBadge() {
   const { status } = useSyncState()
   const pending = useLiveQuery(countPending, [], 0)
   const waiting = pending > 0 ? ` · ${pending} en attente` : ''
-  if (status === 'unauthorized')
-    return (
-      <Link to="/connexion" className="badge warn">
-        Connexion requise{waiting}
-      </Link>
-    )
   if (status === 'offline') return <span className="badge warn">Hors connexion{waiting}</span>
   if (status === 'error') return <span className="badge bad">Erreur de synchro{waiting}</span>
   if (status === 'syncing') return <span className="badge">Synchronisation…</span>

@@ -1,9 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
-import { LockScreen } from './components/LockScreen'
 import { ToastProvider } from './components/Toast'
-import { useLock } from './lock'
 import { AgendaPage } from './pages/AgendaPage'
 import { ClientPage } from './pages/ClientPage'
 import { EcheancePage } from './pages/EcheancePage'
@@ -12,7 +10,6 @@ import { ClientsPage } from './pages/ClientsPage'
 import { HomePage } from './pages/HomePage'
 import { InterventionPage } from './pages/InterventionPage'
 import { InterventionsPage } from './pages/InterventionsPage'
-import { LoginPage } from './pages/LoginPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TrashPage } from './pages/TrashPage'
 import { VehiclePage } from './pages/VehiclePage'
@@ -21,8 +18,6 @@ import { VehiclesPage } from './pages/VehiclesPage'
 const DocumentationPage = lazy(() => import('./pages/DocumentationPage'))
 
 export function App() {
-  // Verrouillé : on ne rend rien d'autre que l'écran de code (aucune donnée affichée ni requêtée).
-  if (useLock()) return <LockScreen />
   return (
     <BrowserRouter>
       <ToastProvider>
@@ -48,7 +43,6 @@ export function App() {
           <Route path="echeances/:id" element={<EcheancePage />} />
           <Route path="corbeille" element={<TrashPage />} />
           <Route path="parametres" element={<SettingsPage />} />
-          <Route path="connexion" element={<LoginPage />} />
           <Route path="*" element={<p className="empty">Page introuvable.</p>} />
         </Route>
       </Routes>

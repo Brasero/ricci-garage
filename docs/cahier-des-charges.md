@@ -130,7 +130,7 @@ Résultat : liste de véhicules avec propriétaire visible. Fonctionne **hors co
 - Types d'intervention et d'échéance (listes extensibles).
 
 ### 3.7 Fonctions transverses
-- **Authentification** : un seul compte protégé (mot de passe ; session longue sur ses appareils).
+- **Authentification** : accès public sans code.
 - **Sauvegarde / export** : export complet (données + photos) en un clic et copie automatique régulière.
 - **Corbeille** : suppression réversible.
 - Français uniquement, gros caractères.

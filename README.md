@@ -11,13 +11,10 @@ Cahier des charges : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md).
 - `shared/` : règles communes front/serveur (plaques, téléphone, recherche, fusion « le plus récent gagne »).
 - `migrations/` : schéma D1.
 
-## Sécurité : rien sans le code
+## Accès public
 
-- Le Worker reçoit **toutes** les requêtes (`run_worker_first`). Sans session valide, il ne renvoie qu'une page de code (401) : ni l'application, ni les scripts, ni le manifeste, ni l'API, ni les données. Seules les deux icônes sont publiques (le navigateur les demande sans cookie pour installer l'application).
-- Le code est le secret Cloudflare `APP_PASSWORD`. Blocage après 5 essais ratés (15 min) ; cookie de session `HttpOnly`, 30 jours.
-- L'application fonctionnant hors connexion, elle **se verrouille aussi sur l'appareil** (écran de code à l'ouverture, puis après 8 heures d'inactivité ou d'arrière-plan : `LOCK_AFTER_MS` dans `src/lock.ts`). Hors connexion, le code est vérifié localement grâce à une empreinte (PBKDF2, sel) mémorisée à la première connexion.
-- « Se déconnecter » (Réglages) efface cette empreinte : l'appareil exige alors une connexion en ligne.
-- Limites à connaître : les données de l'appareil restent dans le navigateur (non chiffrées) ; l'écran de code protège l'application, pas un examen technique du téléphone (garder un verrouillage d'écran). L'empreinte locale d'un code court se casse vite : **choisir une phrase de passe d'au moins 12 caractères**. Après un changement d'`APP_PASSWORD`, l'ancien code reste valable hors connexion sur les appareils déjà connectés jusqu'à leur prochaine connexion en ligne (ou « Se déconnecter »).
+Toute personne ayant accès au site peut consulter et modifier les données, accéder aux photos et déclencher les fonctions de messagerie et de calendrier. Aucun code ni verrouillage local ne protège les données.
+
 - Quota : comme tout passe par le Worker, chaque fichier chargé compte dans les 100 000 requêtes/jour du forfait gratuit ; l'application étant mise en cache sur l'appareil, l'usage prévu en est très loin.
 
 ## Documentation atelier
@@ -98,7 +95,7 @@ Ce guide part de zéro et ne suppose aucune connaissance de Google Cloud. Les de
 | L'application **déployée** une première fois sur Cloudflare (section « Déploiement Cloudflare ») | Les secrets s'enregistrent sur le Worker `ricci-garage`, qui doit exister |
 | Node.js et le dossier du projet sur ton ordinateur, avec `npm install` fait | Les commandes `npx wrangler …` se lancent depuis le dossier du projet |
 | `npx wrangler login` déjà fait (même compte Cloudflare que le déploiement) | Wrangler doit être connecté pour enregistrer des secrets |
-| Accès au compte Gmail expéditeur (par défaut `riccimichel3@gmail.com`) et à l'application sur un navigateur, connecté avec le code d'accès | Pour créer le mot de passe d'application et tester |
+| Accès au compte Gmail expéditeur (par défaut `riccimichel3@gmail.com`) et à l'application sur un navigateur | Pour créer le mot de passe d'application et tester |
 
 **Règles de sécurité valables partout dans ce guide**
 - Un *secret* (mot de passe d'application, clé JSON) ne se colle **jamais** dans un fichier du projet, un message, un ticket, un email ni un chat. Il se saisit uniquement dans le terminal, avec `wrangler secret put`.
@@ -319,7 +316,7 @@ Les messages s'affichent dans Réglages → *Google Agenda* (ligne *Dernière sy
 
 ### C. Liste de contrôle finale
 
-- [ ] `npx wrangler secret list` affiche `APP_PASSWORD`, `SESSION_SECRET`, `SMTP_USER`, `SMTP_PASSWORD`, `GOOGLE_SA_JSON`.
+- [ ] `npx wrangler secret list` affiche `SMTP_USER`, `SMTP_PASSWORD`, `GOOGLE_SA_JSON`.
 - [ ] Réglages → *Envoi des emails* : « ✓ Serveur d'envoi configuré » et l'email de test est arrivé.
 - [ ] Réglages → *Google Agenda* : « ✓ Compte de service configuré » et « N élément(s) dans Google Agenda ».
 - [ ] Les événements sont visibles dans l'agenda **Mitch depann** sur <https://calendar.google.com>.
@@ -331,7 +328,6 @@ Les messages s'affichent dans Réglages → *Google Agenda* (ligne *Dernière sy
 
 ```bash
 npm install
-printf 'APP_PASSWORD=choisis-un-mot-de-passe\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > .dev.vars
 npm run db:migrate:local
 npm run build && npm run preview      # application + API sur http://localhost:8787
 npm test                              # tests unitaires
@@ -346,8 +342,6 @@ npx wrangler login
 npx wrangler d1 create ricci-garage          # copier le database_id dans wrangler.jsonc
 npx wrangler r2 bucket create ricci-garage-photos   # photos (jalon 2)
 npm run db:migrate:remote
-npx wrangler secret put APP_PASSWORD         # le mot de passe de l'application
-npx wrangler secret put SESSION_SECRET       # une longue chaîne aléatoire (openssl rand -hex 32)
 npm run deploy                               # → https://ricci-garage.<compte>.workers.dev
 ```
 
@@ -361,7 +355,7 @@ Le workflow `.github/workflows/ci.yml` :
 - à chaque **fusion sur `main`** : mêmes vérifications, puis migrations D1 et déploiement sur Cloudflare.
 
 Configuration à faire **une seule fois** :
-1. Faire le déploiement manuel ci-dessus au moins une fois (création de la base D1 et des deux secrets `APP_PASSWORD` / `SESSION_SECRET`, qui restent dans Cloudflare et ne passent jamais par GitHub) et **commiter le vrai `database_id`** dans `wrangler.jsonc` (ce n'est pas un secret).
+1. Faire le déploiement manuel ci-dessus au moins une fois (création de la base D1) et **commiter le vrai `database_id`** dans `wrangler.jsonc` (ce n'est pas un secret).
 2. Cloudflare → *My Profile → API Tokens → Create Token* → modèle « Edit Cloudflare Workers », puis ajouter les permissions *Account → D1 → Edit* et *Account → Workers R2 Storage → Edit*. Limiter le jeton à ton compte.
 3. GitHub → *Settings → Secrets and variables → Actions* : ajouter `CLOUDFLARE_API_TOKEN` (le jeton) et `CLOUDFLARE_ACCOUNT_ID` (visible dans le tableau de bord Cloudflare). Idéalement dans l'environnement `production` (Settings → Environments), qui peut aussi exiger une approbation avant déploiement.
 4. Recommandé : protéger `main` (Settings → Branches) pour imposer la PR et le succès de « Vérifications ».

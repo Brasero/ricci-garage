@@ -2,9 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { deviceAccepts } from '../shared/sync'
 import type { RecordKind, SyncChange, SyncRequest, SyncResponse } from '../shared/types'
 import { db } from './db'
-import { clearVerifier, lockNow } from './lock'
 
-export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'unauthorized' | 'error'
+export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'error'
 export interface SyncState {
   status: SyncStatus
   lastSync: number | null
@@ -72,10 +71,6 @@ async function uploadPhotos(): Promise<boolean> {
       setState({ status: 'offline' })
       return false
     }
-    if (res.status === 401) {
-      setState({ status: 'unauthorized' })
-      return false
-    }
     if (res.status === 400 || res.status === 413 || res.status === 415) {
       // Refus définitif du serveur : on ne bloque pas toute la synchro pour une seule image (elle reste sur cet appareil).
       console.error('photo refusée', row.id, res.status)
@@ -136,10 +131,6 @@ async function syncPass(): Promise<void> {
         setState({ status: 'offline' })
         return
       }
-      if (res.status === 401) {
-        setState({ status: 'unauthorized' })
-        return
-      }
       if (!res.ok) {
         setState({ status: 'error' })
         return
@@ -194,28 +185,4 @@ export function startSync(): void {
   setInterval(() => {
     if (document.visibilityState === 'visible') void syncNow()
   }, 60_000)
-}
-
-export async function login(password: string): Promise<'ok' | 'invalid' | 'locked' | 'offline'> {
-  try {
-    const res = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    })
-    if (res.ok) {
-      void syncNow()
-      return 'ok'
-    }
-    return res.status === 429 ? 'locked' : 'invalid'
-  } catch {
-    return 'offline'
-  }
-}
-
-export async function logout(): Promise<void> {
-  clearVerifier() // cet appareil « oublie » le code : il faudra se reconnecter en ligne
-  lockNow()
-  await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => undefined)
-  setState({ status: 'unauthorized' })
 }
