@@ -1,3 +1,13 @@
+import { Manuals } from '../atelier/Manuals'
+import { ResourceReader } from '../atelier/ResourceReader'
+import {
+  lastVehicleKey,
+  profileKey,
+  vehicleContext,
+  MissingDetails,
+  VehicleDetails,
+  type Profile,
+} from '../atelier/VehicleContext'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -7,7 +17,7 @@ import { codes, filterEntries, guides, guidesFor, obdDate, type Entry } from '..
 import { campaigns, feedKey, refresh, sources, type Campaign, type Snapshot } from '../atelier/recalls'
 import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toast'
-import { EmptyState, Field } from '../components/ui'
+import { EmptyState, Field, VehiclePicker } from '../components/ui'
 import { db } from '../db'
 
 const sections = ['Guides', 'OBD', 'Rappels', 'Favoris'] as const
@@ -15,20 +25,76 @@ const favoriteKey = 'atelier:favoris'
 const date = (iso: string) => iso.split('-').reverse().join('/')
 const pageSize = 20
 
-export default function DocumentationPage() {
-  const { id } = useParams()
-  const record = useLiveQuery(async () => ({ vehicle: id ? await db.vehicles.get(id) : undefined }), [id])
-  if (!record) return <p role="status">Chargement…</p>
-  if (id && (!record.vehicle || record.vehicle.deletedAt))
-    return (
-      <p className="empty">
-        Véhicule introuvable. <Link to="/documentation">Toutes les marques</Link>
-      </p>
-    )
-  return <Library key={id} vehicle={record.vehicle} />
+export default function DocumentationPage({ vehicleId }: { vehicleId?: string }) {
+  const { id: routeId } = useParams()
+  const fixedId = vehicleId || routeId
+  const toast = useToast()
+  // Un changement de véhicule dans un autre onglet ne doit pas déplacer une lecture en cours.
+  const [selected, setSelected] = useState<string>()
+  useEffect(() => {
+    if (fixedId) return
+    let cancelled = false
+    db.meta
+      .get(lastVehicleKey)
+      .then((row) => {
+        if (!cancelled) setSelected(typeof row?.value === 'string' ? row.value : '')
+      })
+      .catch(() => {
+        if (!cancelled) setSelected('')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [fixedId])
+  const id = fixedId || selected
+  const record = useLiveQuery(async () => {
+    const original = id ? await db.vehicles.get(id) : undefined
+    if (!original || original.deletedAt) return {}
+    const profile = (await db.meta.get(profileKey(original.id)))?.value as Profile | undefined
+    return { original, vehicle: vehicleContext(original, profile) }
+  }, [id])
+  async function remember(id: string) {
+    try {
+      await db.meta.put({ key: lastVehicleKey, value: id })
+    } catch {
+      toast('Impossible de mémoriser le véhicule sur cet appareil.')
+    }
+  }
+  useEffect(() => {
+    if (fixedId && record?.vehicle?.id === fixedId) void remember(fixedId)
+  }, [fixedId, record?.vehicle?.id])
+  if (id === undefined || !record || (record.vehicle && record.vehicle.id !== id)) return <p role="status">Chargement…</p>
+  if (fixedId && !record.vehicle) return <p className="empty">Véhicule introuvable.</p>
+  return (
+    <Library
+      key={record.vehicle?.id}
+      vehicle={record.vehicle}
+      original={record.original}
+      embedded={!!vehicleId}
+      choose={
+        fixedId
+          ? undefined
+          : (next) => {
+              setSelected(next)
+              void remember(next)
+            }
+      }
+    />
+  )
 }
 
-function Library({ vehicle }: { vehicle?: Vehicle }) {
+function Library({
+  vehicle,
+  original,
+  embedded,
+  choose,
+}: {
+  vehicle?: Vehicle
+  original?: Vehicle
+  embedded: boolean
+  choose?: (id: string) => void
+}) {
+  const [reading, setReading] = useState<Entry | Campaign>()
   const toast = useToast()
   const [section, setSection] = useState<(typeof sections)[number]>('Guides')
   const [brand, setBrand] = useState('')
@@ -94,15 +160,15 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
     [feeds, make, model, section],
   )
 
-  const results = useMemo(() => {
-    if (section === 'Guides') return filterEntries(guidesFor(make, model), query)
+  const results = useMemo<(Entry | Campaign)[]>(() => {
+    if (section === 'Guides') return filterEntries(guidesFor(make, model, vehicle?.miseEnCirculation), query)
     if (section === 'OBD') return filterEntries(codes, query)
     if (section === 'Rappels') return filterEntries(alerts, query)
     return filterEntries(
       [...guides, ...codes, ...alerts].filter((e) => favorites.has(e.id)),
       query,
     )
-  }, [section, query, make, model, alerts, favorites])
+  }, [section, query, make, model, vehicle?.miseEnCirculation, alerts, favorites])
 
   function search(text: string) {
     setLimit(pageSize)
@@ -113,40 +179,23 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
   const contextual = section === 'Guides' || section === 'Rappels'
   return (
     <div className="library">
-      <Link to={vehicle ? '/vehicules/' + vehicle.id : '/'} className="link">
-        <Icon name="arrow-left" size={16} /> {vehicle ? 'Fiche véhicule' : 'Accueil'}
-      </Link>
-      <h1>Documentation atelier</h1>
-      {vehicle && (
-        <div className="card">
-          <span className="avatar av-1">
-            <Icon name="car" />
-          </span>
-          <div className="card-main">
-            <strong>
-              {vehicle.marque} {vehicle.modele}
-            </strong>
-            <span className="muted">
-              {[vehicle.plate, vehicle.motorisationDetail, vehicle.miseEnCirculation?.slice(0, 4)].filter(Boolean).join(' · ')}
-            </span>
-          </div>
-          {vehicle.vin && (
-            <button
-              className="link"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(vehicle.vin)
-                  toast('VIN copié')
-                } catch {
-                  toast('Copie indisponible. Consultez le VIN sur la fiche véhicule.')
-                }
-              }}
-            >
-              Copier le VIN
-            </button>
-          )}
-        </div>
+      {!embedded && (
+        <>
+          <Link to={!choose && vehicle ? '/vehicules/' + vehicle.id : '/'} className="link">
+            <Icon name="arrow-left" size={16} /> {!choose && vehicle ? 'Fiche véhicule' : 'Accueil'}
+          </Link>
+          <h1>Documentation atelier</h1>
+        </>
       )}
+      {vehicle && original ? (
+        <>
+          <VehicleDetails vehicle={vehicle} change={choose ? () => choose('') : undefined} />
+          <MissingDetails original={original} vehicle={vehicle} />
+        </>
+      ) : (
+        choose && <VehiclePicker label="Véhicule du garage" value="" onChange={choose} />
+      )}
+      {reading && <ResourceReader entry={reading} vehicle={vehicle} close={() => setReading(undefined)} online={online} />}
       <div className="segmented tabs" role="group" aria-label="Rubriques">
         {sections.map((s) => (
           <button
@@ -197,10 +246,13 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
       </div>
       {!online && <p className="warning">Hors connexion. Les liens externes nécessitent Internet.</p>}
       {section === 'Guides' && (
-        <p>
-          Choisissez la version exacte du véhicule sur le site de la source. Une notice de bord ne couvre pas toutes les
-          réparations.
-        </p>
+        <>
+          {vehicle && <Manuals vehicleId={vehicle.id} query={query} />}
+          <p>
+            Vérifiez la génération et le moteur avant d’utiliser un guide. La date de mise en circulation ne garantit pas le
+            millésime.
+          </p>
+        </>
       )}
       {section === 'OBD' && (
         <p>
@@ -260,7 +312,29 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
           {results.slice(0, limit).map((entry) => (
             <article key={entry.id} className="card">
               <div className="card-main">
-                <EntryBody entry={entry} />
+                {'ref' in entry && (
+                  <span className="eyebrow">
+                    {date(entry.date)}
+                    {entry.suggested && ' · Nom du modèle repéré'}
+                  </span>
+                )}
+                {entry.url ? (
+                  <button className="link" onClick={() => setReading(entry)}>
+                    {entry.title}
+                  </button>
+                ) : (
+                  <strong>{entry.title}</strong>
+                )}
+                <span>{entry.detail}</span>
+                {entry.url && (
+                  <span className="resource-kind">
+                    {'ref' in entry
+                      ? [entry.source, entry.also?.source].filter(Boolean).join(' + ')
+                      : entry.embedded && (!entry.edition || navigator.pdfViewerEnabled)
+                        ? 'Lecture intégrée · Internet'
+                        : 'Site externe'}
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -277,7 +351,9 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
             <EmptyState icon={section === 'Favoris' ? 'star' : 'search'}>
               {section === 'Favoris' && !query
                 ? 'Utilisez l’étoile pour retrouver un guide, un code ou une alerte ici.'
-                : 'Aucun résultat dans cette sélection.'}
+                : section === 'Guides'
+                  ? 'Aucun guide du catalogue dans cette sélection.'
+                  : 'Aucun résultat dans cette sélection.'}
             </EmptyState>
           )}
           {limit < results.length && (
@@ -288,43 +364,5 @@ function Library({ vehicle }: { vehicle?: Vehicle }) {
         </>
       )}
     </div>
-  )
-}
-
-function EntryBody({ entry }: { entry: Entry | Campaign }) {
-  if ('ref' in entry) {
-    const alert = entry
-    return (
-      <>
-        <span className="eyebrow">
-          {date(alert.date)}
-          {alert.suggested && ' · Nom du modèle repéré'}
-        </span>
-        <strong>{alert.title}</strong>
-        <span>{alert.detail}</span>
-        <div className="library-sources">
-          {[alert, alert.also].map(
-            (a) =>
-              a && (
-                <a className="link" key={a.source} href={a.url} target="_blank" rel="noreferrer">
-                  {a.source} <Icon name="external" size={14} />
-                </a>
-              ),
-          )}
-        </div>
-      </>
-    )
-  }
-  return (
-    <>
-      {entry.url ? (
-        <a className="link" href={entry.url} target="_blank" rel="noreferrer">
-          {entry.title} <Icon name="external" size={16} />
-        </a>
-      ) : (
-        <strong>{entry.title}</strong>
-      )}
-      <span>{entry.detail}</span>
-    </>
   )
 }

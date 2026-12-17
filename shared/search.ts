@@ -23,7 +23,7 @@ function score(tokens: string[], haystack: string, wordStarts: string[]): number
 }
 
 /**
- * Recherche globale : un véhicule est trouvé par plaque, marque, modèle,
+ * Recherche globale : un véhicule est trouvé par plaque, VIN, marque, modèle,
  * nom/prénom du propriétaire (dans n'importe quel ordre) ou téléphone.
  */
 export function searchAll(
@@ -53,9 +53,10 @@ export function searchAll(
     if (!owner) continue // propriétaire archivé ou inconnu
     const words = [...tokenize(`${v.marque} ${v.modele}`), ...tokenize(`${owner.nom} ${owner.prenom}`)]
     const plate = v.plateNorm.toLowerCase()
-    const hay = `${plate} ${words.join(' ')} ${normalizePhone(owner.telephone)}`
+    const vin = normalizePlate(v.vin || '').toLowerCase()
+    const hay = `${plate} ${vin} ${words.join(' ')} ${normalizePhone(owner.telephone)}`
     let s = score(tokens, hay, [plate, ...words])
-    if (s && queryPlate && v.plateNorm === queryPlate) s += 100
+    if (queryPlate && (v.plateNorm === queryPlate || vin === queryPlate.toLowerCase())) s += 100
     if (s) vehicleHits.push({ vehicle: v, owner, score: s })
   }
 

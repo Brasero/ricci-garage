@@ -7,6 +7,9 @@ export type Row<T> = T & { dirty: 0 | 1 }
 /** Photo locale : métadonnées synchronisées + image (`blob`) et état d'envoi (`uploaded`), propres à l'appareil. */
 export type PhotoRow = Row<Photo> & { blob?: Blob; uploaded: 0 | 1 }
 
+// Manuels privés, locaux et exclus de la synchronisation.
+export type Manual = { id: string; vehicleId: string; name: string; file: Blob }
+
 class GarageDB extends Dexie {
   clients!: Table<Row<Client>, string>
   vehicles!: Table<Row<Vehicle>, string>
@@ -15,6 +18,7 @@ class GarageDB extends Dexie {
   rdvs!: Table<Row<RendezVous>, string>
   echeances!: Table<Row<Echeance>, string>
   settings!: Table<Row<Settings>, string>
+  manuals!: Table<Manual, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor() {
@@ -33,6 +37,7 @@ class GarageDB extends Dexie {
       echeances: 'id, vehicleId, dateDue, dirty, deletedAt',
       settings: 'id, dirty',
     })
+    this.version(4).stores({ manuals: 'id, vehicleId' })
   }
 }
 

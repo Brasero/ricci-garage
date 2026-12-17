@@ -111,7 +111,7 @@ export function StaleBanner({ onReload, onKeep }: { onReload: () => void; onKeep
   )
 }
 
-export function VehiclePicker({ value, onChange, error }: { value: string; onChange: (id: string) => void; error?: string }) {
+export function VehiclePicker({ value, onChange, error, label = 'Véhicule *' }: { label?: string; value: string; onChange: (id: string) => void; error?: string }) {
   const [q, setQ] = useState('')
   const clients = useLiveQuery(() => db.clients.toArray(), [], [])
   const vehicles = useLiveQuery(() => db.vehicles.toArray(), [], [])
@@ -119,7 +119,7 @@ export function VehiclePicker({ value, onChange, error }: { value: string; onCha
   const owner = selected && clients.find((c) => c.id === selected.clientId)
   const hits = q.trim() ? searchAll(q, clients, vehicles).vehicles.slice(0, 6) : []
   return (
-    <Field label="Véhicule *" error={error}>
+    <Field label={label} error={error}>
       {selected ? (
         <div className="picked">
           <span>
@@ -131,13 +131,13 @@ export function VehiclePicker({ value, onChange, error }: { value: string; onCha
         </div>
       ) : (
         <>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Plaque, modèle ou nom du propriétaire" autoComplete="off" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Plaque, VIN, modèle ou propriétaire" autoComplete="off" />
           {hits.length > 0 && (
             <ul className="picker-list">
               {hits.map(({ vehicle: v, owner: o }) => (
                 <li key={v.id}>
                   <button type="button" onClick={() => onChange(v.id)}>
-                    <strong>{v.plate}</strong> {v.marque} {v.modele} <span className="muted">· {fullName(o)}</span>
+                    <strong>{v.plate || v.vin}</strong> {v.marque} {v.modele} <span className="muted">· {fullName(o)}</span>
                   </button>
                 </li>
               ))}

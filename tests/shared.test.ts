@@ -128,6 +128,13 @@ describe('recherche globale', () => {
     expect(ids('AB-123-CD')).toEqual(['v1'])
     expect(ids('xy 9876')).toEqual(['v2'])
   })
+  it('retrouve une fiche par VIN seul ou combiné au modèle', () => {
+    const cars = [{ ...vehicles[0], vin: 'WVWZZZ1KZBW000001', plate: '', plateNorm: '' }, vehicles[1]]
+    const hits = (q: string) => searchAll(q, clients, cars).vehicles.map((h) => h.vehicle.id)
+    expect(hits('wvwzzz1kzbw000001')).toEqual(['v1'])
+    expect(hits('Golf 000001')).toEqual(['v1'])
+    expect(hits('Clio 000001')).toEqual([])
+  })
   it('par marque et modèle', () => {
     expect(ids('golf')).toEqual(['v1'])
     expect(ids('renault clio')).toEqual(['v2'])
