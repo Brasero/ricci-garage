@@ -1,3 +1,4 @@
+import auth, { active, type Access } from './passkeys'
 import { Hono } from 'hono'
 import { serverAccepts } from '../shared/sync'
 import type { RecordKind, SyncChange, SyncRequest, SyncResponse } from '../shared/types'
@@ -6,7 +7,7 @@ import { getGcalStatus, parseServiceAccount, runGcalSync, type GcalEnv } from '.
 import { getStatus, loadAll, mailConfigured, runReminders } from './reminders'
 import { sniffImage } from './photos'
 
-interface Env extends Partial<MailEnv>, Partial<Omit<GcalEnv, 'DB'>> {
+interface Env extends Access, Partial<MailEnv>, Partial<Omit<GcalEnv, 'DB'>> {
   DB: D1Database
   /** Bucket R2 des photos (images compressées, ≤ 1 Mo). */
   PHOTOS: R2Bucket
@@ -30,6 +31,18 @@ app.use('/api/*', async (c, next) => {
   if (c.req.method === 'POST' && !c.req.header('content-type')?.startsWith('application/json')) {
     return c.json({ error: 'bad_content_type' }, 415)
   }
+  await next()
+})
+
+app.use('/api/*', async (c, next) => {
+  c.header('Cache-Control', 'no-store')
+  const origin = c.req.header('Origin')
+  if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: 'origin' }, 403)
+  await next()
+})
+app.route('/api/auth', auth)
+app.use('/api/*', async (c, next) => {
+  if (!await active(c)) return c.json({ error: 'unauthorized' }, 401)
   await next()
 })
 
@@ -181,6 +194,7 @@ app.all('*', async (c) => {
   const out = new Response(res.body, res)
   out.headers.set('X-Content-Type-Options', 'nosniff')
   out.headers.set('Referrer-Policy', 'no-referrer')
+  out.headers.set('X-Frame-Options', 'DENY')
   out.headers.set('X-Robots-Tag', 'noindex, nofollow')
   return out
 })

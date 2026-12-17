@@ -11,9 +11,17 @@ Cahier des charges : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md).
 - `shared/` : règles communes front/serveur (plaques, téléphone, recherche, fusion « le plus récent gagne »).
 - `migrations/` : schéma D1.
 
-## Accès public
+## Connexion par passkey
 
-Toute personne ayant accès au site peut consulter et modifier les données, accéder aux photos et déclencher les fonctions de messagerie et de calendrier. Aucun code ni verrouillage local ne protège les données.
+Le garage utilise un seul compte. Avant le déploiement, vérifier que le secret Cloudflare `APP_PASSWORD` contient le code du propriétaire. Si nécessaire, le définir avec `npx wrangler secret put APP_PASSWORD`. En local, le définir dans `.dev.vars` et utiliser Wrangler sur localhost. Sans ce secret et sans clé existante, l’accès est bloqué.
+
+1. Ouvrir le site HTTPS habituel du garage. Entrer le code une seule fois pour créer la première clé d’accès et confirmer sur l’appareil.
+2. Dans Réglages, ajouter une deuxième clé de secours sur un autre support. Après la première inscription, le code seul ne donne plus accès. Les clés sont liées au nom de domaine.
+3. Utiliser une passkey pour ouvrir une session de huit heures ou se déconnecter depuis Réglages.
+
+L’ouverture nécessite Internet. Une page déjà ouverte reste utilisable hors ligne jusqu’à expiration. Les données IndexedDB restent sur l’appareil après déconnexion, sans chiffrement applicatif. Protéger l’appareil et fermer les anciennes versions de la PWA.
+
+En cas de perte de toutes les clés, un administrateur Cloudflare peut réinitialiser l’accès. Définir d’abord un nouveau secret fort, puis vider uniquement les tables `web_challenges`, `web_sessions` et `passkeys` dans une même transaction D1 avant de créer la première clé.
 
 - Quota : comme tout passe par le Worker, chaque fichier chargé compte dans les 100 000 requêtes/jour du forfait gratuit ; l'application étant mise en cache sur l'appareil, l'usage prévu en est très loin.
 
@@ -316,7 +324,7 @@ Les messages s'affichent dans Réglages → *Google Agenda* (ligne *Dernière sy
 
 ### C. Liste de contrôle finale
 
-- [ ] `npx wrangler secret list` affiche `SMTP_USER`, `SMTP_PASSWORD`, `GOOGLE_SA_JSON`.
+- [ ] `npx wrangler secret list` affiche `APP_PASSWORD`, `SMTP_USER`, `SMTP_PASSWORD`, `GOOGLE_SA_JSON`.
 - [ ] Réglages → *Envoi des emails* : « ✓ Serveur d'envoi configuré » et l'email de test est arrivé.
 - [ ] Réglages → *Google Agenda* : « ✓ Compte de service configuré » et « N élément(s) dans Google Agenda ».
 - [ ] Les événements sont visibles dans l'agenda **Mitch depann** sur <https://calendar.google.com>.
