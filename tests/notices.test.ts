@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { guidesFor } from '../src/atelier/catalogue'
 import { editions, interactiveGuide, noticeModels, preferredKey } from '../src/atelier/notices'
+import renaultDacia from '../src/atelier/renault-dacia.json'
 import catalogue from '../src/atelier/notices.json'
 
 const notices = (make: string, model: string, date = '') => guidesFor(make, model, date).filter((g) => g.edition)
@@ -14,16 +15,19 @@ describe('Sélection des notices constructeur', () => {
 
   it('limite les liens aux domaines officiels et contrôle chaque période', () => {
     const sites: Record<string, string> = {
+      Renault: 'https://www.user-manual.renault.com/sites/renault/files/',
+      Dacia: 'https://www.user-manual.dacia.com/sites/dacia/files/',
       Peugeot: 'https://public.servicebox.peugeot.com/APddb/modeles/',
       Citroën: 'https://service.citroen.com/ACddb/modeles/',
       DS: 'https://service.dsautomobiles.com/DSddb/modeles/',
     }
     expect(catalogue.length).toBeGreaterThan(200)
     expect(new Set(catalogue.map((row) => row.pdf)).size).toBe(catalogue.length)
-    for (const row of catalogue) {
+    expect(renaultDacia.length).toBeGreaterThan(130)
+    for (const row of [...catalogue, ...renaultDacia]) {
       expect(new URL(row.pdf).href.startsWith(sites[row.brand])).toBe(true)
       expect(row.pdf).toMatch(/\.pdf$/i)
-      if (row.web) expect(new URL(row.web).href.startsWith(sites[row.brand])).toBe(true)
+      if ('web' in row && row.web) expect(new URL(row.web).href.startsWith(sites[row.brand])).toBe(true)
       expect(new Date(row.from).toISOString().slice(0, 10)).toBe(row.from)
       if (row.to) {
         expect(new Date(row.to).toISOString().slice(0, 10)).toBe(row.to)
@@ -48,7 +52,38 @@ describe('Sélection des notices constructeur', () => {
     expect(notices('Peugeot', '208 II', '2018-01-01')).toHaveLength(0)
     expect(notices('Peugeot', 'e-208 II', date)[0].edition?.from).toBe('2020-12-01')
     expect(notices('Peugeot', '2008', date).every((g) => g.model === '2008')).toBe(true)
-    expect(notices('Renault', 'Clio V phase 1')).toHaveLength(0)
+    expect(notices('Renault', 'Clio V phase 1')).toHaveLength(1)
+  })
+  it('distingue phases, générations accolées et modèles numériques Renault', () => {
+    expect(notices('Renault', 'Clio5 1.5 dCi', '2023-06-01').map((g) => g.edition?.phase)).toEqual([1])
+    expect(notices('Renault', 'Clio V', '2023-06-02').map((g) => g.edition?.phase)).toEqual([2])
+    expect(notices('Renault', 'Clio V ph.1', '2023-06-02')).toHaveLength(0)
+    expect(notices('Renault', 'ClioIV ph2').map((g) => g.model)).toEqual(['Clio'])
+    expect(notices('Renault', 'Megane 4', '2025-01-31').map((g) => g.model)).toEqual(['Mégane'])
+    expect(notices('Renault', 'Renault 5 E-Tech', '2025-01-31').map((g) => g.model)).toEqual(['5'])
+    expect(notices('Renault', 'R4', '2025-01-31').map((g) => g.model)).toEqual(['4'])
+    expect(notices('Renault', 'Clio 1.5 dCi', '2021-01-01')[0].edition?.generation).toBe('V')
+  })
+  it('conserve les périodes Dacia qui se chevauchent sauf si la génération est renseignée', () => {
+    const date = '2024-06-02'
+    expect(notices('Dacia', 'Duster', date).map((g) => g.edition?.generation)).toEqual(['III', 'II'])
+    expect(notices('Dacia', 'Duster2', date).map((g) => g.edition?.generation)).toEqual(['II'])
+    expect(notices('Dacia', 'Sandero Stepway 3', '2022-01-01').map((g) => g.edition?.generation)).toEqual(['III'])
+    expect(notices('Dacia', 'Logan MCV')[0].edition?.variant).toBe('MCV')
+  })
+  it('classe les variantes selon le moteur de la fiche et respecte la version explicite', () => {
+    const date = '2026-03-10'
+    const variants = (motor: 'electrique' | 'diesel') =>
+      guidesFor('Renault', 'Kangoo III', date, motor)
+        .filter((g) => g.edition)
+        .map((g) => g.edition?.variant)
+    expect(variants('electrique')).toEqual(['E-Tech électrique', 'thermique'])
+    expect(variants('diesel')).toEqual(['thermique', 'E-Tech électrique'])
+    expect(notices('Renault', 'Kangoo III dCi', date).map((g) => g.edition?.variant)).toEqual(['thermique'])
+    expect(notices('Renault', 'Kangoo Z.E.').map((g) => g.edition?.variant)).toEqual(['Z.E.'])
+    expect(notices('Renault', 'Kangoo E-Tech', date).map((g) => g.edition?.variant)).toEqual(['E-Tech électrique'])
+    expect(notices('Renault', 'Kadjar 2').map((g) => g.edition?.phase)).toEqual([2])
+    expect(notices('Renault', 'Mégane III Cabriolet').map((g) => g.edition?.variant)).toEqual(['Cabriolet'])
   })
   it('applique les deux bornes et garde les autres éditions si la date est absente', () => {
     expect(notices('Peugeot', '208 II', '2023-10-31')[0].edition?.from).toBe('2020-12-01')
