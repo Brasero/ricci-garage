@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 const VERIFIER_KEY = 'rg_verifier'
 const UNLOCK_KEY = 'rg_unlocked'
 /** Verrouillage automatique après cette durée d'inactivité ou d'application en arrière-plan. */
-export const LOCK_AFTER_MS = 15 * 60 * 1000
+export const LOCK_AFTER_MS = 8 * 60 * 60 * 1000
 export const PBKDF2_ITERATIONS = 300_000
 
 export interface Verifier {
@@ -68,7 +68,7 @@ export function clearVerifier(): void {
   }
 }
 
-const isUnlockedNow = (): boolean => {
+export const isUnlockedNow = (): boolean => {
   try {
     const t = Number(sessionStorage.getItem(UNLOCK_KEY))
     return t > 0 && Date.now() - t < LOCK_AFTER_MS
@@ -119,6 +119,7 @@ export function useLock(): boolean {
     let last = Date.now()
     let lastWrite = 0
     const activity = () => {
+      if (!isUnlockedNow()) return lockNow()
       last = Date.now()
       if (last - lastWrite > 5_000) {
         lastWrite = last

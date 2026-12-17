@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { checkVerifier, createVerifier } from '../src/lock'
+import { describe, expect, it, vi } from 'vitest'
+import { checkVerifier, createVerifier, isUnlockedNow, lockNow, unlockNow } from '../src/lock'
 import { loginPage } from '../worker/loginPage'
 
 describe('empreinte du code (vérification hors connexion)', () => {
@@ -30,4 +30,29 @@ describe('page de code (seule page servie sans session)', () => {
     expect(html).toContain("'rg_verifier'")
     expect(html).toContain("'rg_unlocked'")
   })
+})
+
+it("garde l'onglet déverrouillé pendant huit heures sauf verrouillage manuel", () => {
+  const storage = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: storage.get.bind(storage),
+    setItem: storage.set.bind(storage),
+    removeItem: storage.delete.bind(storage),
+  })
+  vi.useFakeTimers()
+  try {
+    const start = Date.now()
+    unlockNow()
+    vi.setSystemTime(start + 8 * 3600_000 - 1)
+    expect(isUnlockedNow()).toBe(true)
+    vi.setSystemTime(start + 8 * 3600_000)
+    expect(isUnlockedNow()).toBe(false)
+    unlockNow()
+    expect(isUnlockedNow()).toBe(true)
+    lockNow()
+    expect(isUnlockedNow()).toBe(false)
+  } finally {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  }
 })
