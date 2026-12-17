@@ -1,3 +1,4 @@
+import { noticeModels, preferredKey } from '../atelier/notices'
 import { ObdReader } from '../atelier/ObdReader'
 import { byCode, extractCodes, previousCodes } from '../atelier/obd'
 import { summaries } from '../atelier/obdFrench'
@@ -128,7 +129,23 @@ function Library({
   const [limit, setLimit] = useState(pageSize)
   const [online, setOnline] = useState(navigator.onLine)
   const make = vehicle?.marque ?? brand
-  const model = vehicle?.modele ?? ''
+  const [manualModel, setManualModel] = useState('')
+  const [firstUse, setFirstUse] = useState('')
+  const models = useMemo(() => noticeModels(brand), [brand])
+  const model = vehicle?.modele ?? (section === 'Guides' ? manualModel : '')
+  const registration = vehicle?.miseEnCirculation ?? firstUse
+  const preference = useLiveQuery(
+    async () => {
+      const value = vehicle && (await db.meta.get(preferredKey(vehicle.id)))?.value
+      return typeof value === 'string' ? value : ''
+    },
+    [vehicle?.id],
+    '',
+  )
+  const suggested = useMemo(() => guidesFor(make, model, registration), [make, model, registration])
+  const notices = suggested.filter((g) => g.edition)
+  const preferred = notices.find((g) => g.id === preference)
+
   const favorites = useLiveQuery(
     async () => new Set((await db.meta.get(favoriteKey))?.value as string[] | undefined),
     [],
@@ -187,14 +204,17 @@ function Library({
   )
 
   const results = useMemo<(Entry | Campaign)[]>(() => {
-    if (section === 'Guides') return filterEntries(guidesFor(make, model, vehicle?.miseEnCirculation), query)
+    if (section === 'Guides') {
+      const list = preferred ? [preferred, ...suggested.filter((g) => g !== preferred)] : suggested
+      return filterEntries(list, query)
+    }
     if (section === 'OBD') return filterEntries(codes, query)
     if (section === 'Rappels') return filterEntries(alerts, query)
     return filterEntries(
       [...guides, ...codes, ...alerts].filter((e) => favorites.has(e.id)),
       query,
     )
-  }, [section, query, make, model, vehicle?.miseEnCirculation, alerts, favorites])
+  }, [section, query, suggested, preferred, alerts, favorites])
 
   function search(text: string) {
     setLimit(pageSize)
@@ -231,7 +251,13 @@ function Library({
             toggle={toggle}
           />
         ) : (
-          <ResourceReader entry={reading} vehicle={vehicle} close={() => setReading(undefined)} online={online} />
+          <ResourceReader
+            entry={reading}
+            vehicle={vehicle}
+            close={() => setReading(undefined)}
+            online={online}
+            preference={vehicle && notices.some((n) => n.id === reading.id) ? preference : undefined}
+          />
         ))}
       <div className="segmented tabs" role="group" aria-label="Rubriques">
         {sections.map((s) => (
@@ -254,6 +280,8 @@ function Library({
             value={brand}
             onChange={(e) => {
               setBrand(e.target.value)
+              setManualModel('')
+              setFirstUse('')
               search('')
             }}
           >
@@ -263,6 +291,34 @@ function Library({
             ))}
           </select>
         </Field>
+      )}
+      {!vehicle && section === 'Guides' && models.length > 0 && (
+        <div className="notice-filters">
+          <Field label="Modèle de notice">
+            <select
+              value={manualModel}
+              onChange={(e) => {
+                setManualModel(e.target.value)
+                search('')
+              }}
+            >
+              <option value="">Tous les modèles</option>
+              {models.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Première mise en circulation">
+            <input
+              type="date"
+              value={firstUse}
+              onChange={(e) => {
+                setFirstUse(e.target.value)
+                setLimit(pageSize)
+              }}
+            />
+          </Field>
+        </div>
       )}
       <div className="search-wrap">
         <Icon name="search" />
@@ -286,8 +342,9 @@ function Library({
         <>
           {vehicle && <Manuals vehicleId={vehicle.id} query={query} />}
           <p>
-            Vérifiez la génération et le moteur avant d’utiliser un guide. La date de mise en circulation ne garantit pas le
-            millésime.
+            {model && notices.length > 1 && !preferred
+              ? 'Plusieurs éditions sont possibles. Vérifiez la génération et la période indiquées sur la notice.'
+              : 'Vérifiez la génération et le moteur avant d’utiliser un guide. La date de mise en circulation ne garantit pas le millésime.'}
           </p>
         </>
       )}
@@ -375,6 +432,7 @@ function Library({
           {results.slice(0, limit).map((entry) => (
             <article key={entry.id} className="card">
               <div className="card-main">
+                {entry === preferred && <span className="eyebrow">Notice retenue pour ce véhicule</span>}
                 {'ref' in entry && (
                   <span className="eyebrow">
                     {date(entry.date)}
@@ -393,7 +451,7 @@ function Library({
                   <span className="resource-kind">
                     {'ref' in entry
                       ? [entry.source, entry.also?.source].filter(Boolean).join(' + ')
-                      : entry.embedded && (!entry.edition || navigator.pdfViewerEnabled)
+                      : entry.embedded && (!entry.edition || entry.edition.web || navigator.pdfViewerEnabled)
                         ? 'Lecture intégrée · Internet'
                         : 'Site externe'}
                   </span>

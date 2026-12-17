@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { db } from '../db'
+import { preferredKey } from './notices'
 import type { Vehicle } from '../../shared/types'
 import { ReaderDialog } from '../components/DocumentationButton'
 import { Icon } from '../components/Icon'
@@ -10,12 +13,30 @@ export function ResourceReader({
   vehicle,
   close,
   online,
+  preference,
 }: {
   entry: Entry | Campaign
   vehicle?: Vehicle
   close: () => void
   online: boolean
+  preference?: string
 }) {
+  const [interactive, setInteractive] = useState(!navigator.pdfViewerEnabled)
+  const [failed, setFailed] = useState(false)
+  const web = entry.edition?.web
+  const showWeb = !!web && interactive
+  const saved = preference === entry.id
+  async function remember() {
+    if (!vehicle) return
+    setFailed(false)
+    try {
+      const key = preferredKey(vehicle.id)
+      if (saved) await db.meta.delete(key)
+      else await db.meta.put({ key, value: entry.id })
+    } catch {
+      setFailed(true)
+    }
+  }
   return (
     <ReaderDialog title={entry.title} close={close}>
       {vehicle && <VehicleDetails vehicle={vehicle} />}
@@ -48,17 +69,41 @@ export function ResourceReader({
         </>
       ) : (
         <>
+          {entry.edition && (
+            <>
+              <p className="notice-name">{entry.title}</p>
+              <div className="notice-actions">
+                {web && online && navigator.pdfViewerEnabled && (
+                  <div className="segmented" role="group" aria-label="Format de la notice">
+                    <button className={!showWeb ? 'on' : ''} aria-pressed={!showWeb} onClick={() => setInteractive(false)}>
+                      PDF
+                    </button>
+                    <button className={showWeb ? 'on' : ''} aria-pressed={showWeb} onClick={() => setInteractive(true)}>
+                      Guide interactif
+                    </button>
+                  </div>
+                )}
+                {vehicle && preference !== undefined && (
+                  <button className="link" aria-pressed={saved} onClick={remember}>
+                    {saved && <Icon name="check" size={16} />}
+                    {saved ? 'Oublier cette sélection' : 'Retenir pour ce véhicule'}
+                  </button>
+                )}
+              </div>
+              {failed && <p role="alert">Impossible de mémoriser ce choix sur l’appareil.</p>}
+            </>
+          )}
           {entry.embedded ? (
-            online && (!entry.edition || navigator.pdfViewerEnabled) ? (
+            online && (showWeb || !entry.edition || navigator.pdfViewerEnabled) ? (
               <>
-                {entry.edition ? (
+                {entry.edition && !showWeb ? (
                   <object className="reader-notice" type="application/pdf" data={entry.url} aria-label={entry.title}>
                     <p>La lecture de ce PDF en ligne nécessite un lecteur intégré au navigateur.</p>
                   </object>
                 ) : (
                   <iframe
                     title={entry.title}
-                    src={entry.url}
+                    src={showWeb ? web : entry.url}
                     referrerPolicy="no-referrer"
                     sandbox="allow-scripts allow-same-origin allow-forms"
                   />
@@ -79,7 +124,8 @@ export function ResourceReader({
             </p>
           )}
           <a className="link" href={entry.url} target="_blank" rel="noreferrer">
-            Ouvrir le site externe <Icon name="external" size={16} />
+            {entry.edition ? 'Ouvrir le PDF sur le site constructeur' : 'Ouvrir le site externe'}{' '}
+            <Icon name="external" size={16} />
           </a>
         </>
       )}
