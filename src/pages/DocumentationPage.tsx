@@ -142,7 +142,10 @@ function Library({
     [vehicle?.id],
     '',
   )
-  const suggested = useMemo(() => guidesFor(make, model, registration), [make, model, registration])
+  const suggested = useMemo(
+    () => guidesFor(make, model, registration, vehicle?.motorisation),
+    [make, model, registration, vehicle?.motorisation],
+  )
   const notices = suggested.filter((g) => g.edition)
   const preferred = notices.find((g) => g.id === preference)
 

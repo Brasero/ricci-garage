@@ -1,6 +1,7 @@
+import type { Motorisation } from '../../shared/types'
 import { brands } from '../../shared/brands'
 import { normalizeText, tokenize } from '../../shared/text'
-import { editions, matchesEdition } from './notices'
+import { editions, isElectricEdition, matchesEdition } from './notices'
 import { summaries } from './obdFrench'
 import raw from './obdex.tsv?raw'
 
@@ -18,7 +19,7 @@ export type Entry = {
   model?: string
   url?: string
   embedded?: boolean
-  edition?: { from: string; to: string; generation?: string; web?: string }
+  edition?: { from: string; to: string; generation?: string; phase?: number; variant?: string; web?: string }
 }
 
 const notices: Record<string, string> = {
@@ -193,9 +194,15 @@ export function filterEntries<T extends Entry>(entries: T[], query: string) {
     : entries
 }
 
-export function guidesFor(brand: string, model: string, registration = '') {
+export function guidesFor(brand: string, model: string, registration = '', motor?: Motorisation) {
   const name = ' ' + normalizeText(model).replace(/^modele /, 'model ') + ' '
   const make = makeKey(brand)
+  // L'énergie de la fiche peut être une valeur par défaut. Elle ordonne les
+  // variantes sans supprimer une notice que le garage aurait déjà retenue.
+  const motorRank = (g: Entry) => {
+    if (!model || !motor || motor === 'autre' || !g.edition) return 0
+    return Number(isElectricEdition(g) === (motor === 'electrique'))
+  }
   const rank = (g: Entry) =>
     (model && g.model ? 4 : 0) + (brand && g.brand ? 2 : 0) + Number(!!g.embedded && !!model) - Number(!!g.edition && !model)
   return guides
@@ -205,5 +212,7 @@ export function guidesFor(brand: string, model: string, registration = '') {
       if (g.model === 'C3' && /\b(air ?cross|picasso)\b/.test(name)) return false
       return !model || !g.model || name.includes(' ' + normalizeText(g.model) + ' ')
     })
-    .sort((a, b) => rank(b) - rank(a) || (b.edition?.from ?? '').localeCompare(a.edition?.from ?? ''))
+    .sort(
+      (a, b) => rank(b) - rank(a) || motorRank(b) - motorRank(a) || (b.edition?.from ?? '').localeCompare(a.edition?.from ?? ''),
+    )
 }
