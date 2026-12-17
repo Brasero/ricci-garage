@@ -25,7 +25,9 @@ export function ReaderDialog({ title, close, children }: { title: string; close:
   )
 }
 
-export function DocumentationButton({ vehicleId, intervention = false }: { vehicleId: string; intervention?: boolean }) {
+export type InterventionContext = { id?: string; description: string; notes: string }
+
+export function DocumentationButton({ vehicleId, intervention }: { vehicleId: string; intervention?: InterventionContext }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -35,7 +37,7 @@ export function DocumentationButton({ vehicleId, intervention = false }: { vehic
       {open && (
         <ReaderDialog title="Documentation atelier" close={() => setOpen(false)}>
           <Suspense fallback={<p role="status">Chargement…</p>}>
-            <DocumentationPage vehicleId={vehicleId} />
+            <DocumentationPage vehicleId={vehicleId} intervention={intervention} />
           </Suspense>
         </ReaderDialog>
       )}

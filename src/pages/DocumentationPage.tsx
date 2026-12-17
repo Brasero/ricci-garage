@@ -1,3 +1,7 @@
+import { ObdReader } from '../atelier/ObdReader'
+import { byCode, extractCodes, previousCodes } from '../atelier/obd'
+import { summaries } from '../atelier/obdFrench'
+import type { InterventionContext } from '../components/DocumentationButton'
 import { Manuals } from '../atelier/Manuals'
 import { ResourceReader } from '../atelier/ResourceReader'
 import {
@@ -25,7 +29,13 @@ const favoriteKey = 'atelier:favoris'
 const date = (iso: string) => iso.split('-').reverse().join('/')
 const pageSize = 20
 
-export default function DocumentationPage({ vehicleId }: { vehicleId?: string }) {
+export default function DocumentationPage({
+  vehicleId,
+  intervention,
+}: {
+  vehicleId?: string
+  intervention?: InterventionContext
+}) {
   const { id: routeId } = useParams()
   const fixedId = vehicleId || routeId
   const toast = useToast()
@@ -71,6 +81,7 @@ export default function DocumentationPage({ vehicleId }: { vehicleId?: string })
       vehicle={record.vehicle}
       original={record.original}
       embedded={!!vehicleId}
+      intervention={intervention}
       choose={
         fixedId
           ? undefined
@@ -87,16 +98,31 @@ function Library({
   vehicle,
   original,
   embedded,
+  intervention,
   choose,
 }: {
   vehicle?: Vehicle
   original?: Vehicle
   embedded: boolean
+  intervention?: InterventionContext
   choose?: (id: string) => void
 }) {
   const [reading, setReading] = useState<Entry | Campaign>()
   const toast = useToast()
-  const [section, setSection] = useState<(typeof sections)[number]>('Guides')
+  const mentioned = useMemo(
+    () => (intervention ? extractCodes(intervention.description + '\n' + intervention.notes) : []),
+    [intervention],
+  )
+  const [section, setSection] = useState<(typeof sections)[number]>(mentioned.length ? 'OBD' : 'Guides')
+  const history = useLiveQuery(
+    async () => {
+      if (!vehicle || section !== 'OBD') return []
+      const visits = await db.interventions.where('vehicleId').equals(vehicle.id).toArray()
+      return previousCodes(visits, vehicle.id, intervention?.id).slice(0, 6)
+    },
+    [vehicle?.id, intervention?.id, section],
+    [],
+  )
   const [brand, setBrand] = useState('')
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(pageSize)
@@ -195,7 +221,18 @@ function Library({
       ) : (
         choose && <VehiclePicker label="Véhicule du garage" value="" onChange={choose} />
       )}
-      {reading && <ResourceReader entry={reading} vehicle={vehicle} close={() => setReading(undefined)} online={online} />}
+      {reading &&
+        (byCode.has(reading.id) ? (
+          <ObdReader
+            code={reading.id}
+            vehicle={vehicle}
+            close={() => setReading(undefined)}
+            favorites={favorites}
+            toggle={toggle}
+          />
+        ) : (
+          <ResourceReader entry={reading} vehicle={vehicle} close={() => setReading(undefined)} online={online} />
+        ))}
       <div className="segmented tabs" role="group" aria-label="Rubriques">
         {sections.map((s) => (
           <button
@@ -236,7 +273,7 @@ function Library({
           aria-label={'Rechercher dans ' + section}
           placeholder={
             section === 'OBD'
-              ? 'P0420, débitmètre, sensor…'
+              ? 'P0420, ralenti instable, sensor…'
               : section === 'Rappels'
                 ? 'Modèle, risque, référence…'
                 : 'Rechercher dans les ' + section.toLowerCase() + '…'
@@ -255,14 +292,40 @@ function Library({
         </>
       )}
       {section === 'OBD' && (
-        <p>
-          Codes génériques{' '}
-          <a href="https://github.com/foerbsnavi/obdex" target="_blank" rel="noreferrer">
-            OBDex
-          </a>{' '}
-          du {date(obdDate)} · CC0. Libellés anglais, traductions françaises partielles. Confirmez le diagnostic avec la méthode
-          constructeur.
-        </p>
+        <>
+          {!query && mentioned.length > 0 && (
+            <section className="obd-shortcuts">
+              <h2>Dans l’intervention en cours</h2>
+              <div className="obd-buttons">
+                {mentioned.map((id) => (
+                  <button key={id} className="btn soft" onClick={() => setReading(byCode.get(id))}>
+                    {id}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {!query && history.length > 0 && (
+            <section className="obd-shortcuts">
+              <h2>Dernières mentions sur ce véhicule</h2>
+              <div className="obd-buttons">
+                {history.map(([id, at]) => (
+                  <button key={id} className="btn soft" onClick={() => setReading(byCode.get(id))}>
+                    {id}
+                    <small>{new Date(at).toLocaleDateString('fr-FR')}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <p>
+            Codes génériques{' '}
+            <a href="https://github.com/foerbsnavi/obdex" target="_blank" rel="noreferrer">
+              OBDex
+            </a>{' '}
+            du {date(obdDate)} · CC0. Fiches en anglais, avec {Object.keys(summaries).length} synthèses en français.
+          </p>
+        </>
       )}
       {section === 'Favoris' && <p>Toutes les marques · Favoris enregistrés sur cet appareil.</p>}
       {section === 'Rappels' && (
@@ -318,15 +381,15 @@ function Library({
                     {entry.suggested && ' · Nom du modèle repéré'}
                   </span>
                 )}
-                {entry.url ? (
-                  <button className="link" onClick={() => setReading(entry)}>
-                    {entry.title}
-                  </button>
-                ) : (
-                  <strong>{entry.title}</strong>
-                )}
+                <button className="link" onClick={() => setReading(entry)}>
+                  {entry.title}
+                </button>
                 <span>{entry.detail}</span>
-                {entry.url && (
+                {!entry.url ? (
+                  <span className="resource-kind">
+                    {summaries[entry.id] ? 'Synthèse en français' : 'Fiche en anglais'} · Hors ligne
+                  </span>
+                ) : (
                   <span className="resource-kind">
                     {'ref' in entry
                       ? [entry.source, entry.also?.source].filter(Boolean).join(' + ')
@@ -351,9 +414,11 @@ function Library({
             <EmptyState icon={section === 'Favoris' ? 'star' : 'search'}>
               {section === 'Favoris' && !query
                 ? 'Utilisez l’étoile pour retrouver un guide, un code ou une alerte ici.'
-                : section === 'Guides'
-                  ? 'Aucun guide du catalogue dans cette sélection.'
-                  : 'Aucun résultat dans cette sélection.'}
+                : section === 'OBD'
+                  ? 'Aucun code générique trouvé. Vérifiez le code relevé et la documentation de la marque pour les défauts propres au constructeur.'
+                  : section === 'Guides'
+                    ? 'Aucun guide du catalogue dans cette sélection.'
+                    : 'Aucun résultat dans cette sélection.'}
             </EmptyState>
           )}
           {limit < results.length && (
