@@ -54,7 +54,7 @@ Principes directeurs :
 | Email | non |
 | Notes | non |
 
-Créer, modifier, consulter (fiche avec ses véhicules, interventions et rendez-vous), archiver (corbeille). Avertissement (sans blocage) si doublon probable (même téléphone, ou même nom + prénom). Bouton « appeler » / « écrire » depuis la fiche sur téléphone.
+Créer, modifier, consulter (fiche avec ses véhicules, interventions et rendez-vous), archiver (corbeille). Avertissement (sans blocage) si doublon probable (même téléphone, ou même nom + prénom). Les boutons « Appeler » et « Envoyer un SMS » ouvrent les applications du téléphone avec le numéro du client. L’utilisateur confirme l’envoi dans sa messagerie.
 
 ### 3.2 Véhicules
 | Champ | Obligatoire |
@@ -108,7 +108,7 @@ Historique complet par véhicule, consultable en chronologie.
 - **Rappels de rendez-vous** (ex. la veille et 1 h avant).
 - Écran « À venir » : échéances dépassées ou proches (30 jours), triées.
 - Canaux de notification : voir 5.5 (contrainte technique importante).
-- **Rappels email au client** (rendez-vous, échéance CT/vidange) uniquement si son email est renseigné ; **récapitulatif email au père** (agenda du jour/lendemain et échéances proches). Envoi automatique configurable (délais, activé/désactivé par client). SMS exclu (payant).
+- **Rappels email au client** (rendez-vous, échéance CT/vidange) uniquement si son email est renseigné ; **récapitulatif email au père** (agenda du jour/lendemain et échéances proches). Envoi automatique configurable (délais, activé/désactivé par client). Pas de rappel automatique par SMS.
 - Les emails client sont des messages de service (pas de publicité) et précisent le garage et un moyen de contact.
 
 ### 3.6 Recherche globale
