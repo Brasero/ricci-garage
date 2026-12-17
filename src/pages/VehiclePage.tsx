@@ -1,3 +1,4 @@
+import { DocumentationButton } from '../components/DocumentationButton'
 import { brands } from '../../shared/brands'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState, type FormEvent } from 'react'
@@ -237,7 +238,7 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
       </div>
       <div className="actions fill">
         <Link className="btn primary" to={`/interventions/nouveau?vehicule=${existing.id}`}><Icon name="wrench" size={18} /> Nouvelle intervention</Link>
-        <Link className="btn soft" to={`/vehicules/${existing.id}/documentation`}><Icon name="book" size={18} /> Documentation</Link>
+        <DocumentationButton vehicleId={existing.id} />
         <FicheButton vehicle={existing} owner={owner} />
       </div>
       {guard.stale && <StaleBanner onReload={guard.reloadNow} onKeep={guard.keepMine} />}

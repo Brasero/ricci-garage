@@ -57,7 +57,7 @@ export function HomePage() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Plaque, marque, modèle, client…"
+          placeholder="Plaque, VIN, marque, modèle, client…"
           aria-label="Recherche globale"
           autoFocus
         />

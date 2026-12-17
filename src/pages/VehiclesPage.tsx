@@ -29,7 +29,7 @@ export function VehiclesPage() {
       </div>
       <div className="search-wrap">
         <Icon name="search" size={20} />
-        <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Plaque, marque, modèle, propriétaire…" />
+        <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Plaque, VIN, marque, modèle, propriétaire…" />
       </div>
       {list.map((v) => (
         <VehicleCard key={v.id} vehicle={v} owner={owners.get(v.clientId)} onClick={() => nav(`/vehicules/${v.id}`)} />

@@ -12,6 +12,20 @@ describe('Bibliothèque hors ligne', () => {
     expect(filterEntries(codes, 'debitmetre').map((x) => x.id)).toContain('P0101')
   })
 
+  it('propose la notice correspondant à la première immatriculation quand le constructeur publie ses périodes', () => {
+    const editions = (date: string, model = 'Clio V') =>
+      guidesFor('Renault', model, date)
+        .filter((g) => g.edition)
+        .map((g) => g.edition?.from)
+    expect(editions('2025-03-16')).toEqual(['2023-06-02'])
+    expect(editions('2025-03-17')).toEqual(['2025-03-17'])
+    expect(editions('2026-03-17', 'Clio 1.5 dCi')).toEqual(['2026-03-17'])
+    expect(editions('2021-01-02')).toEqual([])
+    expect(editions('2026-04-15', 'Clio VI')).toEqual([])
+    expect(editions('')).toHaveLength(4)
+    expect(guidesFor('Tesla', 'Modèle 3')[0].id).toBe('tesla-3')
+  })
+
   it('isole marque et modèle, tout en gardant les sources multimarques', () => {
     const ids = (make: string, model: string) => guidesFor(make, model).map((r) => r.id)
     expect(ids('VW', 'Golf VII')).toContain('model-vw/golf')
@@ -54,6 +68,20 @@ describe('Alertes publiques', () => {
     expect(list[0].suggested).toBe(true)
     expect(list[1].suggested).toBe(false)
     expect(campaigns(eu, fr, 'Volkswagen', 'Golf').map((r) => r.ref)).toEqual(['Z/1'])
+  })
+
+  it('conserve le motif, le code et les mesures pour la lecture hors connexion', () => {
+    const eu = parseFeed('Safety Gate', [{ ...european, product_recall_code: '0F30', measures_country: ['A', 'B'] }])
+    const fr = parseFeed('RappelConso', [{ ...french, motif_rappel: 'Un défaut', conduites_a_tenir_par_le_consommateur: 'A|B' }])
+    const [entry] = campaigns(eu, fr, 'Renault', 'Clio')
+    expect(entry.fields).toEqual([
+      ['Code de campagne', '0F30'],
+      ['Mesures', 'A\nB'],
+    ])
+    expect(entry.also?.fields).toEqual([
+      ['Motif du rappel', 'Un défaut'],
+      ['Conduite à tenir', 'A\nB'],
+    ])
   })
 
   it('écarte les liens tiers et les lignes sans référence', () => {

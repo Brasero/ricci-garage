@@ -471,3 +471,29 @@ h2.today { color: var(--primary); }
 .library .favorite[aria-pressed=true] { color: var(--primary); background: var(--primary-soft); border-color: transparent; }
 .library .favorite[aria-pressed=true] svg { fill: currentColor; }
 .library .segmented button { padding-inline: 1px; }
+.library .card-main > .link, .manuals > .link { text-align: left; font-size: 1rem; overflow-wrap: anywhere; }
+.library .card-main > .resource-kind { font-size: .79rem; font-weight: 600; color: var(--primary); }
+.library details, .manuals { margin-bottom: 14px; }
+.library summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.manuals { background: var(--surface); padding: 14px; border: 1px solid var(--border); border-radius: var(--r-card); }
+.manuals .hint { margin-bottom: 0; }
+.manuals > .link { display: flex; padding-top: 12px; }
+body:has(.reader[open]) { overflow: hidden; }
+.reader { width: min(100%, 980px); max-width: 100%; height: 95dvh; max-height: 100dvh; padding: 0; border: 0; border-radius: var(--r-card); color: var(--text); background: var(--bg); overflow: hidden; }
+.reader[open] { display: flex; flex-direction: column; }
+.reader::backdrop { background: rgba(5, 16, 32, .55); }
+.reader > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.reader > header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-content { overflow: auto; overscroll-behavior: contain; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); flex: 1; overflow-wrap: anywhere; }
+.reader iframe, .reader-notice { display: block; width: 100%; height: 72dvh; border: 1px solid var(--border); background: white; }
+.reader dt { font-weight: 650; }
+.reader dd { margin: 4px 0 16px; white-space: pre-line; }
+.reader-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.reader-tools input { width: 4.5em; padding: 6px; font-size: 1rem; }
+.reader-tools .btn { padding: 6px 10px; }
+.reader-pdf { max-height: 68dvh; overflow: auto; }
+.reader-pdf canvas { display: block; }
+@media (max-width: 700px) {
+  .reader { height: 100dvh; border-radius: 0; }
+  .reader-content { padding-inline: 12px; }
+}
