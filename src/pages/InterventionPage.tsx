@@ -206,7 +206,7 @@ function InterventionForm({ existing }: { existing?: Row<Intervention> }) {
         <div className="panel">
         <h3><Icon name="car" size={18} /> Véhicule et date</h3>
         <VehiclePicker value={f.vehicleId} onChange={(v) => patch('vehicleId', v)} error={errors.vehicleId} />
-        {f.vehicleId && <DocumentationButton vehicleId={f.vehicleId} intervention />}
+        {f.vehicleId && <DocumentationButton vehicleId={f.vehicleId} intervention={{ id: existing?.id, description: f.description, notes: f.notes }} />}
         {f.vehicleId && <Link className="link" to={`/vehicules/${f.vehicleId}`}>Voir la fiche du véhicule</Link>}
 
         <Field label="Date et heure *" error={errors.startAt}>

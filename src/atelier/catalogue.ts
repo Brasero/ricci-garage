@@ -1,5 +1,6 @@
 import { brands } from '../../shared/brands'
 import { normalizeText, tokenize } from '../../shared/text'
+import { summaries } from './obdFrench'
 import raw from './obdex.tsv?raw'
 
 const aliases: Record<string, string> = { vw: 'volkswagen', mercedes: 'mercedes benz', 'ds automobiles': 'ds' }
@@ -204,7 +205,8 @@ export function filterEntries<T extends Entry>(entries: T[], query: string) {
     return entries.filter((e) => e.id === words[0].toUpperCase())
   return words.length
     ? entries.filter((e) => {
-        const index = normalizeText(e.title + ' ' + e.detail)
+        const summary = summaries[e.id]
+        const index = normalizeText([e.title, e.detail, summary?.symptoms, summary?.causes].join(' '))
         return words.every((w) => index.includes(w))
       })
     : entries
