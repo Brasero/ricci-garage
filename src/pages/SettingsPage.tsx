@@ -6,9 +6,9 @@ import { db } from '../db'
 import { exportAll, importAll } from '../backup'
 import { ReminderSettings } from '../components/ReminderSettings'
 import { Icon } from '../components/Icon'
-import { logout, syncNow, useSyncState } from '../sync'
+import { syncNow, useSyncState } from '../sync'
 
-const LABEL = { idle: 'À jour', syncing: 'Synchronisation…', offline: 'Hors connexion', unauthorized: 'Connexion requise', error: 'Erreur' } as const
+const LABEL = { idle: 'À jour', syncing: 'Synchronisation…', offline: 'Hors connexion', error: 'Erreur' } as const
 
 export function SettingsPage() {
   const sync = useSyncState()
@@ -60,7 +60,6 @@ export function SettingsPage() {
         </p>
         <div className="actions" style={{ margin: 0 }}>
           <button className="btn" onClick={() => void syncNow()}><Icon name="refresh" size={18} /> Synchroniser maintenant</button>
-          {sync.status === 'unauthorized' ? <Link className="btn primary" to="/connexion">Se connecter</Link> : <button className="btn" onClick={() => void logout()}><Icon name="lock" size={18} /> Se déconnecter</button>}
         </div>
       </div>
 

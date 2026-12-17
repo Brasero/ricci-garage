@@ -1,24 +1,16 @@
 import { Hono } from 'hono'
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { serverAccepts } from '../shared/sync'
 import type { RecordKind, SyncChange, SyncRequest, SyncResponse } from '../shared/types'
-import { loginPage } from './loginPage'
 import { sendMail, type MailEnv } from './mail'
 import { getGcalStatus, parseServiceAccount, runGcalSync, type GcalEnv } from './gcal'
 import { getStatus, loadAll, mailConfigured, runReminders } from './reminders'
 import { sniffImage } from './photos'
-import { SESSION_COOKIE, SESSION_MAX_AGE, createSession, safeEqual, verifySession } from './auth'
 
 interface Env extends Partial<MailEnv>, Partial<Omit<GcalEnv, 'DB'>> {
   DB: D1Database
   /** Bucket R2 des photos (images compressées, ≤ 1 Mo). */
   PHOTOS: R2Bucket
-  /** Fichiers de l'application (build Vite). Jamais servis sans session valide. */
   ASSETS: Fetcher
-  /** Mot de passe de l'application (secret Cloudflare). */
-  APP_PASSWORD: string
-  /** Clé de signature des sessions (secret Cloudflare, longue chaîne aléatoire). */
-  SESSION_SECRET: string
 }
 
 const KINDS: RecordKind[] = ['client', 'vehicle', 'intervention', 'photo', 'rdv', 'echeance', 'settings']
@@ -27,8 +19,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_DATA_BYTES = 20_000
 const MAX_CHANGES_PER_REQUEST = 200
 const PAGE_SIZE = 500
-const MAX_ATTEMPTS = 5
-const WINDOW_MS = 15 * 60 * 1000
 
 /** Même valeur que dans wrangler.jsonc : synchronisation Google Agenda, 5 minutes après chaque vérification des rappels. */
 const GCAL_CRON = '5,20,35,50 * * * *'
@@ -42,49 +32,6 @@ app.use('/api/*', async (c, next) => {
   }
   await next()
 })
-
-app.post('/api/login', async (c) => {
-  const ip = c.req.header('cf-connecting-ip') ?? 'unknown'
-  const now = Date.now()
-  const { results } = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE ip = ? AND at > ?')
-    .bind(ip, now - WINDOW_MS)
-    .all<{ n: number }>()
-  if ((results[0]?.n ?? 0) >= MAX_ATTEMPTS) return c.json({ error: 'too_many_attempts' }, 429)
-
-  const body = await c.req.json<{ password?: unknown }>().catch(() => ({}) as { password?: unknown })
-  const password = typeof body.password === 'string' ? body.password : ''
-  if (!c.env.APP_PASSWORD || !safeEqual(password, c.env.APP_PASSWORD)) {
-    await c.env.DB.batch([
-      c.env.DB.prepare('INSERT INTO login_attempts (ip, at) VALUES (?, ?)').bind(ip, now),
-      c.env.DB.prepare('DELETE FROM login_attempts WHERE at < ?').bind(now - WINDOW_MS),
-    ])
-    return c.json({ error: 'invalid_password' }, 401)
-  }
-  await c.env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run()
-  setCookie(c, SESSION_COOKIE, await createSession(c.env.SESSION_SECRET), {
-    httpOnly: true,
-    secure: new URL(c.req.url).protocol === 'https:',
-    sameSite: 'Strict',
-    path: '/',
-    maxAge: SESSION_MAX_AGE,
-  })
-  return c.json({ ok: true })
-})
-
-app.post('/api/logout', (c) => {
-  deleteCookie(c, SESSION_COOKIE, { path: '/' })
-  return c.json({ ok: true })
-})
-
-// Tout ce qui suit exige une session valide.
-app.use('/api/*', async (c, next) => {
-  if (!(await verifySession(c.env.SESSION_SECRET, getCookie(c, SESSION_COOKIE)))) {
-    return c.json({ error: 'unauthorized' }, 401)
-  }
-  await next()
-})
-
-app.get('/api/session', (c) => c.json({ ok: true }))
 
 function parseChange(raw: unknown): SyncChange | null {
   if (!raw || typeof raw !== 'object') return null
@@ -228,41 +175,14 @@ app.notFound(async (c) => c.json({ error: 'not_found' }, 404))
 // Une route d'API inconnue répond 404 en JSON (et ne retombe jamais sur les fichiers de l'application).
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404))
 
-/** Seules exceptions publiques : les icônes (un « RG » sur fond bleu), que le navigateur réclame sans cookie pour installer l'appli. */
-const PUBLIC_FILES = new Set(['/icon-192.png', '/icon-512.png'])
-
-/**
- * Tout le reste (pages, scripts, images, manifeste…) : l'application n'est livrée qu'avec une session valide.
- * Sans session, la seule réponse possible est la page de code (ou une 401 pour les autres ressources).
- */
 app.all('*', async (c) => {
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.text('Method Not Allowed', 405)
-  if (PUBLIC_FILES.has(new URL(c.req.url).pathname) || (await verifySession(c.env.SESSION_SECRET, getCookie(c, SESSION_COOKIE)))) {
-    const res = await c.env.ASSETS.fetch(c.req.raw)
-    const out = new Response(res.body, res)
-    out.headers.set('X-Content-Type-Options', 'nosniff')
-    out.headers.set('Referrer-Policy', 'no-referrer')
-    out.headers.set('X-Robots-Tag', 'noindex, nofollow')
-    return out
-  }
-  const accept = c.req.header('accept') ?? ''
-  const headers = {
-    'Cache-Control': 'no-store',
-    'X-Robots-Tag': 'noindex, nofollow',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'X-Frame-Options': 'DENY',
-  }
-  if (!accept.includes('text/html')) return new Response('Unauthorized', { status: 401, headers })
-  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
-  return new Response(loginPage(nonce), {
-    status: 401,
-    headers: {
-      ...headers,
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
-    },
-  })
+  const res = await c.env.ASSETS.fetch(c.req.raw)
+  const out = new Response(res.body, res)
+  out.headers.set('X-Content-Type-Options', 'nosniff')
+  out.headers.set('Referrer-Policy', 'no-referrer')
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  return out
 })
 
 export default {
