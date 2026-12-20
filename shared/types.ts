@@ -154,9 +154,9 @@ export interface Settings extends BaseRecord {
   garageEmail: string
   /** Mention libre en pied des emails. */
   signature: string
-  /** Destinataire du récapitulatif quotidien. */
+  /** Destinataire du récapitulatif hebdomadaire. */
   emailRecap: string
-  /** Heure d'envoi (0–23, heure du Luxembourg/Paris) du récapitulatif et des rappels d'échéance. */
+  /** Heure d'envoi (0–23, heure du Luxembourg/Paris) des rappels d'échéance. */
   heureEnvoi: number
   recapActif: boolean
   rappelsClientActifs: boolean

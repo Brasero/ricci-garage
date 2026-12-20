@@ -74,7 +74,7 @@ Sur la fiche d'un véhicule : bouton **Fiche PDF** (et **Partager la fiche** sur
 - **Agenda** : « À venir » (échéances en retard, rendez-vous des 14 jours, échéances des 30 jours, échéances au kilométrage, interventions à faire) et calendrier jour / semaine / mois.
 - **Rendez-vous** (avertissement de chevauchement, « Créer l'intervention » en un clic), **échéances** par date et/ou kilométrage (contrôle technique, vidange, autre). À la clôture d'une intervention, le prochain rappel est proposé (ex. vidange : +12 mois ou +15 000 km).
 - **Réglages** (onglet Réglages) : coordonnées du garage, délais de rappel (par défaut : rendez-vous la veille et 1 h avant ; échéances 30 et 7 jours avant), heure d'envoi, destinataires. Chaque client peut être exclu des rappels (case sur sa fiche).
-- **Emails** : un Cron Trigger Cloudflare vérifie toutes les 15 minutes ce qui doit partir et l'envoie avec **Nodemailer** (SMTP). Chaque rappel est journalisé (`reminder_log`) et n'est jamais envoyé deux fois ; un envoi raté est retenté tant que son créneau n'est pas passé. Le client reçoit les rappels de rendez-vous et d'échéance datée ; le père reçoit le récapitulatif quotidien (et, si activé, les rappels de rendez-vous).
+- **Emails** : un Cron Trigger Cloudflare vérifie toutes les 15 minutes ce qui doit partir et l'envoie avec **Nodemailer** (SMTP). Chaque rappel est journalisé (`reminder_log`) et n'est jamais envoyé deux fois ; un envoi raté est retenté tant que son créneau n'est pas passé. Le client reçoit les rappels de rendez-vous et d'échéance datée ; le père reçoit le récapitulatif hebdomadaire le dimanche à 8 h, heure du Luxembourg (et, si activé, les rappels de rendez-vous).
 
 > **Mise en place** : voir le guide pas à pas [« Configurer Gmail et Google Agenda »](#configurer-gmail-et-google-agenda-pas-à-pas) plus bas. Tant que les secrets d'envoi ne sont pas enregistrés, aucun email ne part (l'état est visible dans Réglages) ; le reste de l'application fonctionne normalement.
 
@@ -118,7 +118,7 @@ Ce guide part de zéro et ne suppose aucune connaissance de Google Cloud. Les de
 
 - **Expéditeur** : le compte Gmail dont tu donnes l'adresse (`SMTP_USER`). Tous les emails (rappels aux clients, récapitulatif, test) partent de cette adresse, avec comme nom d'affichage le *Nom du garage* saisi dans les Réglages.
 - **Réponses des clients** : elles arrivent à l'*Email de contact* des Réglages (sinon, à l'adresse expéditrice).
-- **Destinataire du récapitulatif quotidien** : *Adresse de réception* des Réglages (par défaut `riccimichel3@gmail.com`, modifiable).
+- **Destinataire du récapitulatif hebdomadaire** : *Adresse de réception* des Réglages (par défaut `riccimichel3@gmail.com`, modifiable).
 - **Limite** : Gmail plafonne à environ 500 destinataires par jour pour un compte personnel, très au-dessus de l'usage prévu.
 - Le mot de passe du compte Gmail **n'est pas utilisé**. On crée un *mot de passe d'application* : un code à 16 caractères, valable uniquement pour l'envoi, que l'on peut révoquer à tout moment sans toucher au vrai mot de passe.
 
@@ -159,9 +159,9 @@ Ouvre l'application → onglet **Réglages** → section **Garage et rappels** :
 | Adresse, Téléphone | Affichés en pied de chaque email |
 | Email de contact | Adresse qui reçoit les réponses des clients (peut être la même que l'expéditeur) |
 | Mention en bas des emails | Texte libre facultatif (horaires, mentions légales…) |
-| Adresse de réception | Qui reçoit le récapitulatif quotidien (et les rappels de rendez-vous si la case est cochée) |
-| Heure d'envoi | Heure (heure du Luxembourg) du récapitulatif et des rappels d'échéance. Par défaut 08 h |
-| Cases à cocher | Rappels aux clients ; rappels de rendez-vous aussi pour toi ; récapitulatif quotidien |
+| Adresse de réception | Qui reçoit le récapitulatif hebdomadaire le dimanche à 8 h, heure du Luxembourg (et les rappels de rendez-vous si la case est cochée) |
+| Heure d'envoi | Heure (heure du Luxembourg) des rappels d'échéance. Par défaut 08 h |
+| Cases à cocher | Rappels aux clients ; rappels de rendez-vous aussi pour toi ; récapitulatif hebdomadaire |
 | Délais de rendez-vous | Heures avant le rendez-vous, séparées par des virgules. Par défaut `24, 1` (la veille et 1 h avant) |
 | Délais d'échéance | Jours avant l'échéance. Par défaut `30, 7` ; `0` = le jour même |
 
@@ -371,7 +371,7 @@ Configuration à faire **une seule fois** :
 ## Limites connues
 
 - **Envoi Gmail non testé de bout en bout** : Nodemailer a été testé sous `wrangler dev` (runtime Workers) contre un serveur SMTP local sans TLS, avec authentification : l'envoi fonctionne. La connexion TLS vers Gmail (port 465) n'a pas pu être vérifiée hors ligne. Le bouton « Envoyer un email de test » sert à le valider après déploiement (étape A6 du guide). En cas d'échec, solutions de repli : client SMTP minimal sur `cloudflare:sockets`, ou API Gmail en HTTPS.
-- Pas de rappel par email pour une échéance **au kilométrage** (le kilométrage n'est connu que quand une intervention le relève) : elle apparaît dans « À venir » et dans le récapitulatif quotidien quand il reste moins de 1 000 km.
+- Pas de rappel par email pour une échéance **au kilométrage** (le kilométrage n'est connu que quand une intervention le relève) : elle apparaît dans « À venir » et dans le récapitulatif hebdomadaire quand il reste moins de 1 000 km.
 - **Google Agenda non testé contre le vrai Google** : testé avec un faux serveur Google local (jeton JWT RS256 vérifié, création / mise à jour / suppression, erreurs 403 et 404). Le bouton « Synchroniser Google Agenda » et les messages d'erreur des Réglages permettent de valider la configuration réelle (étape B9 du guide).
 - Pas de synchronisation dans l'autre sens (Google → application).
 

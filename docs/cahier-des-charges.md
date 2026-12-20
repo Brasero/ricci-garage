@@ -108,7 +108,7 @@ Historique complet par véhicule, consultable en chronologie.
 - **Rappels de rendez-vous** (ex. la veille et 1 h avant).
 - Écran « À venir » : échéances dépassées ou proches (30 jours), triées.
 - Canaux de notification : voir 5.5 (contrainte technique importante).
-- **Rappels email au client** (rendez-vous, échéance CT/vidange) uniquement si son email est renseigné ; **récapitulatif email au père** (agenda du jour/lendemain et échéances proches). Envoi automatique configurable (délais, activé/désactivé par client). Pas de rappel automatique par SMS.
+- **Rappels email au client** (rendez-vous, échéance CT/vidange) uniquement si son email est renseigné ; **récapitulatif email au père** (envoi le dimanche à 8 h, agenda du dimanche au samedi et échéances proches). Envoi automatique configurable (délais, activé/désactivé par client). Pas de rappel automatique par SMS.
 - Les emails client sont des messages de service (pas de publicité) et précisent le garage et un moyen de contact.
 
 ### 3.6 Recherche globale
