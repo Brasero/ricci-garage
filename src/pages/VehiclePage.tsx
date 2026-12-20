@@ -1,3 +1,4 @@
+import { AutodocButton } from '../components/Autodoc'
 import { DocumentationButton } from '../components/DocumentationButton'
 import { brands } from '../../shared/brands'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -239,6 +240,7 @@ function VehicleForm({ existing }: { existing?: Row<Vehicle> }) {
       <div className="actions fill">
         <Link className="btn primary" to={`/interventions/nouveau?vehicule=${existing.id}`}><Icon name="wrench" size={18} /> Nouvelle intervention</Link>
         <DocumentationButton vehicleId={existing.id} />
+        <AutodocButton vehicleId={existing.id} parts={history.flatMap(i => i.pieces)} />
         <FicheButton vehicle={existing} owner={owner} />
       </div>
       {guard.stale && <StaleBanner onReload={guard.reloadNow} onKeep={guard.keepMine} />}

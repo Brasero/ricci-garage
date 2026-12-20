@@ -1,5 +1,5 @@
 import { detectPlate } from '../shared/plate'
-import { ECHEANCE_TYPES, INTERVENTION_TYPES, RDV_STATUTS, STATUTS, type Client, type Echeance, type Intervention, type RendezVous, type Settings, type Vehicle } from '../shared/types'
+import { PIECE_STATUS, ECHEANCE_TYPES, INTERVENTION_TYPES, RDV_STATUTS, STATUTS, type Client, type Echeance, type Intervention, type RendezVous, type Settings, type Vehicle } from '../shared/types'
 import { db } from './db'
 import { requestSync } from './sync'
 
@@ -45,6 +45,7 @@ export async function importAll(file: unknown): Promise<number> {
     const x = i as Intervention
     if (
       typeof x.vehicleId !== 'string' || typeof x.startAt !== 'number' || !Array.isArray(x.pieces) ||
+      x.pieces.some(p => !p || (p.suivi !== undefined && !Object.hasOwn(PIECE_STATUS, p.suivi))) ||
       !INTERVENTION_TYPES.some((t) => t[0] === x.type) || !STATUTS.some((s) => s[0] === x.statut)
     ) throw new Error('intervention invalide dans le fichier')
   }

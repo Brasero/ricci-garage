@@ -74,8 +74,16 @@ export const STATUTS = [
 ] as const
 export type Statut = (typeof STATUTS)[number][0]
 
+export const PIECE_STATUS = {
+  a_commander: 'À commander',
+  commandee: 'Commandée',
+  recue: 'Reçue',
+  installee: 'Installée',
+} as const
+
 /** Ligne de pièce. Tous les prix sont en centimes d'euro (entiers : pas d'erreur d'arrondi). */
 export interface Piece {
+  suivi?: keyof typeof PIECE_STATUS
   designation: string
   reference: string
   /** Peut être décimale (ex. 4,5 litres). */
