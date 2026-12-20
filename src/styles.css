@@ -526,3 +526,12 @@ body:has(.reader[open]) { overflow: hidden; }
 .vehicle-video { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
 .vehicle-video .link { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .vehicle-video .btn { flex: none; }
+
+.parts-finder { display: grid; gap: 16px; max-width: 640px; margin: auto; }
+.parts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.parts-actions .btn { flex: 1 1 auto; min-height: 44px; }
+.parts-finder .hint { margin: 0; }
+.part-state[data-state]::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; background: var(--primary); }
+.part-state[data-state="a_commander"]::before { background: var(--bad); }
+.part-state[data-state="commandee"]::before { background: var(--warn); }
+.part-state[data-state="recue"]::before { background: var(--ok); }

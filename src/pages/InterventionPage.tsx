@@ -1,9 +1,10 @@
+import { AutodocButton, PartSearch } from '../components/Autodoc'
 import { DocumentationButton } from '../components/DocumentationButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { computeTotals, eurosToInput, formatEuros, parseEuros } from '../../shared/money'
-import { INTERVENTION_TYPES, STATUTS, type Intervention, type InterventionType, type Piece, type Statut } from '../../shared/types'
+import { PIECE_STATUS, INTERVENTION_TYPES, STATUTS, type Intervention, type InterventionType, type Piece, type Statut } from '../../shared/types'
 import { NextReminderPrompt } from '../components/NextReminderPrompt'
 import { Icon } from '../components/Icon'
 import { PhotoGallery } from '../components/Photos'
@@ -17,6 +18,7 @@ import { useStaleGuard } from '../useStaleGuard'
 const MAX_PIECES = 50
 
 interface PieceDraft {
+  suivi?: Piece['suivi']
   designation: string
   reference: string
   quantite: string
@@ -57,6 +59,7 @@ function toForm(i: Intervention | undefined, vehicleId: string): FormState {
     type: i?.type ?? 'vidange',
     description: i?.description ?? '',
     pieces: (i?.pieces ?? []).map((p) => ({
+      suivi: p.suivi,
       designation: p.designation,
       reference: p.reference,
       quantite: String(p.quantite).replace('.', ','),
@@ -94,7 +97,7 @@ function parseForm(f: FormState): { input?: InterventionInput; errors: Record<st
 
   const pieces: Piece[] = []
   f.pieces.forEach((p, idx) => {
-    const blank = !p.designation.trim() && !p.reference.trim() && !p.achat.trim() && !p.vente.trim()
+    const blank = !p.suivi && !p.designation.trim() && !p.reference.trim() && !p.achat.trim() && !p.vente.trim()
     if (blank) return
     const q = num(p.quantite)
     const achat = p.achat.trim() ? parseEuros(p.achat) : 0
@@ -102,7 +105,7 @@ function parseForm(f: FormState): { input?: InterventionInput; errors: Record<st
     if (!p.designation.trim()) errors[`piece${idx}`] = 'Désignation obligatoire.'
     else if (!(q > 0) || !Number.isFinite(q)) errors[`piece${idx}`] = 'Quantité invalide.'
     else if (achat === null || vente === null) errors[`piece${idx}`] = 'Prix invalide (ex. 12,50).'
-    pieces.push({ designation: p.designation, reference: p.reference, quantite: q > 0 ? q : 0, prixAchatCts: achat ?? 0, prixVenteCts: vente ?? 0 })
+    pieces.push({ suivi: p.suivi, designation: p.designation, reference: p.reference, quantite: q > 0 ? q : 0, prixAchatCts: achat ?? 0, prixVenteCts: vente ?? 0 })
   })
 
   let mainOeuvreCts: number | null = null
@@ -161,7 +164,7 @@ function InterventionForm({ existing }: { existing?: Row<Intervention> }) {
     guard.markTouched()
   }
   const txt = (k: 'startAt' | 'heures' | 'minutes' | 'km' | 'description' | 'mainOeuvre' | 'notes') => (e: { target: { value: string } }) => patch(k, e.target.value)
-  const setPiece = (idx: number, k: keyof PieceDraft, v: string) => patch('pieces', f.pieces.map((p, i) => (i === idx ? { ...p, [k]: v } : p)))
+  const setPiece = <K extends keyof PieceDraft>(idx: number, k: K, v: PieceDraft[K]) => patch('pieces', f.pieces.map((p, i) => (i === idx ? { ...p, [k]: v } : p)))
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -248,6 +251,7 @@ function InterventionForm({ existing }: { existing?: Row<Intervention> }) {
           <h3><Icon name="file" size={18} /> Pièces ({parsed.pieces.length})</h3>
           <button type="button" className="btn soft" disabled={f.pieces.length >= MAX_PIECES} onClick={() => patch('pieces', [...f.pieces, emptyPiece()])}>+ Ajouter une pièce</button>
         </div>
+        {f.vehicleId && <AutodocButton vehicleId={f.vehicleId} parts={f.pieces} />}
         {f.pieces.map((p, idx) => (
           <div className="piece" key={idx}>
             <div className="piece-top">
@@ -264,6 +268,14 @@ function InterventionForm({ existing }: { existing?: Row<Intervention> }) {
               <input placeholder="Prix d'achat unit. (€)" inputMode="decimal" aria-label={`Prix d'achat pièce ${idx + 1}`} value={p.achat} onChange={(e) => setPiece(idx, 'achat', e.target.value)} />
               <input placeholder="Prix de vente unit. (€)" inputMode="decimal" aria-label={`Prix de vente pièce ${idx + 1}`} value={p.vente} onChange={(e) => setPiece(idx, 'vente', e.target.value)} />
             </div>
+            <label className="field"><span className="part-state" data-state={p.suivi}>Suivi de la pièce</span>
+              <select value={p.suivi ?? ''} aria-label={`Suivi pièce ${idx + 1}`}
+                onChange={e => setPiece(idx, 'suivi', (e.target.value || undefined) as Piece['suivi'])}>
+                <option value="">Non renseigné</option>
+                {Object.entries(PIECE_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <PartSearch part={p} />
             {errors[`piece${idx}`] && <span className="error" role="alert">{errors[`piece${idx}`]}</span>}
           </div>
         ))}

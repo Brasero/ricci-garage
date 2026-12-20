@@ -25,6 +25,12 @@ En cas de perte de toutes les clés, un administrateur Cloudflare peut réinitia
 
 - Quota : comme tout passe par le Worker, chaque fichier chargé compte dans les 100 000 requêtes/jour du forfait gratuit ; l'application étant mise en cache sur l'appareil, l'usage prévu en est très loin.
 
+## Pièces AUTODOC France
+
+Sur la fiche véhicule ou dans la section Pièces d’une intervention, **Pièces AUTODOC** permet de copier la plaque ou le VIN et de chercher une référence ou une catégorie. Sur une ligne, **Chercher sur AUTODOC** envoie uniquement la référence ou, si elle est vide, la désignation. Si nécessaire, copier le terme puis le coller sur [AUTODOC France](https://www.auto-doc.fr/). Sélectionner le véhicule, vérifier la compatibilité et finaliser la commande sur le site.
+
+Choisir manuellement le statut de chaque pièce puis enregistrer l’intervention. La fiche du véhicule regroupe les lignes à commander, commandées ou reçues dans **Pièces AUTODOC**. Les lignes installées ou sans statut restent dans leur intervention. Aucun statut ni prix n’est récupéré automatiquement.
+
 ## Documentation atelier
 
 Depuis un véhicule ou une intervention, **Documentation** ouvre une fenêtre dans la fiche. Fermer cette fenêtre pour reprendre la saisie. Depuis l’accueil, **Documentation atelier** reprend le dernier véhicule consulté dans la bibliothèque sur cet appareil. Utiliser **Changer** pour choisir un autre véhicule par plaque, VIN, modèle ou propriétaire, ou parcourir toutes les marques.

@@ -5,6 +5,7 @@ const PATHS = {
   book: <path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14" />,
   star: <path d="m12 2.8 2.9 6 6.6.9-4.8 4.7 1.2 6.6-5.9-3.1L6.1 21l1.2-6.6-4.8-4.7 6.6-.9Z" />,
   external: <path d="M14 4h6v6M20 4 10 14M10 5H5v14h14v-5" />,
+  cart: <><path d="M2 3h3l3 13h11l3-10H6" /><circle cx="9" cy="20" r="1.25" /><circle cx="18" cy="20" r="1.25" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></>,
   users: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>,
   'user-plus': <><circle cx="10" cy="8" r="4" /><path d="M2.5 21c0-4 3.2-7 7.5-7 1.6 0 3 .4 4.2 1.1M19 14v6M16 17h6" /></>,
