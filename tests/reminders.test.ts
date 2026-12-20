@@ -95,29 +95,38 @@ describe("rappels d'échéance (client)", () => {
   })
 })
 
-describe('récapitulatif quotidien', () => {
+describe('récapitulatif hebdomadaire', () => {
   const recap = (now: number, o: Partial<ReminderInput> = {}) => computeMailJobs(input(now, o)).filter((j) => j.key.startsWith('recap:'))
-  it('liste rendez-vous du jour/lendemain, échéances en retard et proches, km proches', () => {
-    const now = zonedToMs('2026-11-10', 9, TZ)
+  it.each(['2026-03-29', '2026-10-25'])('envoie uniquement le dimanche à partir de 8 h locales (%s)', (day) => {
+    const data = { echeances: [ech({ dateDue: day })], settings: { ...DEFAULT_SETTINGS, heureEnvoi: 12 } }
+    const fire = zonedToMs(day, 8, TZ)
+    expect(recap(fire - 1, data)).toHaveLength(0)
+    expect(recap(fire, data)).toHaveLength(1)
+    for (let d = 1; d <= 6; d++) expect(recap(zonedToMs(addDays(day, d), 12, TZ), data)).toHaveLength(0)
+    expect(recap(fire, { rdvs: [rdv(zonedToMs(addDays(day, 7), 10, TZ))] })).toHaveLength(0)
+  })
+  it('liste rendez-vous de la semaine, échéances en retard et proches, km proches', () => {
+    const now = zonedToMs('2026-11-08', 9, TZ)
     const jobs = recap(now, {
-      rdvs: [rdv(zonedToMs('2026-11-10', 15, TZ)), rdv(zonedToMs('2026-11-11', 10, TZ), { id: 'r2', motif: 'Freins' })],
-      echeances: [ech({ id: 'e1', dateDue: '2026-11-05' }), ech({ id: 'e2', type: 'vidange', dateDue: '2026-11-25' }), ech({ id: 'e3', type: 'autre', libelle: 'Pneus hiver', dateDue: null, kmDue: 100_500 })],
+      rdvs: [rdv(zonedToMs('2026-11-08', 15, TZ)), rdv(zonedToMs('2026-11-14', 10, TZ), { id: 'r2', motif: 'Freins' })],
+      echeances: [ech({ id: 'e1', dateDue: '2026-11-03' }), ech({ id: 'e2', type: 'vidange', dateDue: '2026-11-23' }), ech({ id: 'e3', type: 'autre', libelle: 'Pneus hiver', dateDue: null, kmDue: 100_500 })],
     })
     expect(jobs).toHaveLength(1)
     const t = jobs[0].text
     expect(jobs[0].to).toBe('riccimichel3@gmail.com')
-    expect(t).toContain("Rendez-vous d'aujourd'hui")
-    expect(t).toContain('Rendez-vous de demain')
+    expect(t).toContain('Rendez-vous de la semaine')
+    expect(t).toContain('Vidange')
+    expect(t).toContain('Freins')
     expect(t).toContain('en retard de 5 jours')
     expect(t).toContain('dans 15 jours')
     expect(t).toContain('dans 500 km')
-    expect(jobs[0].key).toBe('recap:2026-11-10:riccimichel3@gmail.com')
+    expect(jobs[0].key).toBe('recap:2026-11-08:riccimichel3@gmail.com')
   })
   it("n'envoie rien avant l'heure, quand il n'y a rien à dire, ou si désactivé", () => {
-    const now = zonedToMs('2026-11-10', 9, TZ)
-    expect(recap(zonedToMs('2026-11-10', 7, TZ), { echeances: [ech({ dateDue: '2026-11-05' })] })).toHaveLength(0)
+    const now = zonedToMs('2026-11-08', 9, TZ)
+    expect(recap(zonedToMs('2026-11-08', 7, TZ), { echeances: [ech({ dateDue: '2026-11-03' })] })).toHaveLength(0)
     expect(recap(now)).toHaveLength(0)
-    expect(recap(now, { echeances: [ech({ dateDue: '2026-11-05' })], settings: { ...DEFAULT_SETTINGS, recapActif: false } })).toHaveLength(0)
+    expect(recap(now, { echeances: [ech({ dateDue: '2026-11-03' })], settings: { ...DEFAULT_SETTINGS, recapActif: false } })).toHaveLength(0)
     expect(recap(now, { echeances: [ech({ dateDue: '2027-06-05' })] })).toHaveLength(0)
   })
 })

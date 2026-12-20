@@ -112,14 +112,16 @@ function echeanceJobs(i: ReminderInput): MailJob[] {
   return jobs
 }
 
-/** Récapitulatif quotidien : rendez-vous d'aujourd'hui et de demain, échéances en retard ou proches. Vide → pas d'email. */
+/** Récapitulatif du dimanche à 8 h : rendez-vous du dimanche au samedi, échéances en retard ou proches. Vide → pas d'email. */
 function recapJob(i: ReminderInput): MailJob[] {
   const { now, settings: s } = i
   if (!s.recapActif || !validEmail(s.emailRecap)) return []
   const today = localDate(now, TIMEZONE)
-  const fire = zonedToMs(today, s.heureEnvoi, TIMEZONE)
+  // today est déjà la date civile du Luxembourg, indépendamment du fuseau du serveur.
+  if (new Date(today).getUTCDay() !== 0) return []
+  const fire = zonedToMs(today, 8, TIMEZONE)
   if (now < fire || now >= fire + RECAP_GRACE_MS) return []
-  const tomorrow = addDays(today, 1)
+  const nextSunday = addDays(today, 7)
   const clients = new Map(i.clients.filter((c) => !c.deletedAt).map((c) => [c.id, c]))
   const vehicles = new Map(i.vehicles.filter((v) => !v.deletedAt).map((v) => [v.id, v]))
 
@@ -127,11 +129,13 @@ function recapJob(i: ReminderInput): MailJob[] {
     const c = clients.get(r.clientId)
     const car = r.vehicleId ? vehicles.get(r.vehicleId) : undefined
     const hh = new Date(r.startAt).toLocaleTimeString('fr-FR', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' })
-    return `${hh} — ${c ? fullName(c) : 'Client'}${car ? ` · ${car.marque} ${car.modele} (${car.plate})` : ''}${r.motif ? ` · ${r.motif}` : ''}`
+    return `${formatDateFr(localDate(r.startAt, TIMEZONE))} à ${hh} — ${c ? fullName(c) : 'Client'}${car ? ` · ${car.marque} ${car.modele} (${car.plate})` : ''}${r.motif ? ` · ${r.motif}` : ''}`
   }
   const mine = i.rdvs.filter((r) => !r.deletedAt && r.statut === 'prevu' && clients.has(r.clientId)).sort((a, b) => a.startAt - b.startAt)
-  const rdvToday = mine.filter((r) => localDate(r.startAt, TIMEZONE) === today && r.startAt >= fire - 24 * 3600_000)
-  const rdvTomorrow = mine.filter((r) => localDate(r.startAt, TIMEZONE) === tomorrow)
+  const week = mine.filter((r) => {
+    const day = localDate(r.startAt, TIMEZONE)
+    return day >= today && day < nextSunday
+  })
 
   const eLine = (e: Echeance, extra: string) => {
     const car = vehicles.get(e.vehicleId)
@@ -154,10 +158,9 @@ function recapJob(i: ReminderInput): MailJob[] {
     if (left <= KM_ALERT) kmSoon.push(eLine(e, left <= 0 ? `dépassée de ${-left} km` : `dans ${left} km`))
   }
 
-  if (!rdvToday.length && !rdvTomorrow.length && !overdue.length && !soon.length && !kmSoon.length) return []
+  if (!week.length && !overdue.length && !soon.length && !kmSoon.length) return []
   const sections: [string, string[]][] = [
-    ["Rendez-vous d'aujourd'hui", rdvToday.map(rdvLine)],
-    ['Rendez-vous de demain', rdvTomorrow.map(rdvLine)],
+    ['Rendez-vous de la semaine', week.map(rdvLine)],
     ['Échéances en retard', overdue],
     [`Échéances dans les ${RECAP_HORIZON_DAYS} prochains jours`, soon],
     ['Échéances kilométriques proches', kmSoon],

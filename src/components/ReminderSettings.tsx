@@ -187,9 +187,9 @@ function Form({ initial }: { initial: Settings }) {
       <h3>Rappels par email</h3>
       {check('rappelsClientActifs', 'Envoyer des rappels aux clients (rendez-vous, échéances) — uniquement ceux qui ont un email')}
       {check('rappelsRdvPereActifs', 'Recevoir aussi les rappels de rendez-vous')}
-      {check('recapActif', 'Recevoir un récapitulatif quotidien (rendez-vous, échéances en retard ou proches)')}
+      {check('recapActif', 'Recevoir le récapitulatif chaque dimanche à 8 h (heure du Luxembourg)')}
       <Field label="Adresse de réception *" error={errors.emailRecap}><input type="email" value={f.emailRecap} onChange={text('emailRecap')} /></Field>
-      <Field label="Heure d'envoi (récapitulatif et rappels d'échéance)">
+      <Field label="Heure d'envoi des rappels d'échéance">
         <select value={f.heureEnvoi} onChange={(e) => set('heureEnvoi', Number(e.target.value))}>
           {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')} h 00</option>)}
         </select>
