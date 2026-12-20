@@ -521,3 +521,8 @@ body:has(.reader[open]) { overflow: hidden; }
 .notice-actions .segmented { width: min(100%, 320px); grid-template-columns: 1fr 2fr; }
 .notice-actions .link { min-height: 40px; }
 @media (min-width: 760px) { .notice-name { display: none; } }
+
+.video-form { display: grid; gap: 12px; margin-top: 14px; }
+.vehicle-video { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
+.vehicle-video .link { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.vehicle-video .btn { flex: none; }

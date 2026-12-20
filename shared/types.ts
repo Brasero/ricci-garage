@@ -34,6 +34,7 @@ export const MOTORISATIONS = [
 export type Motorisation = (typeof MOTORISATIONS)[number][0]
 
 export interface Vehicle extends BaseRecord {
+  youtubeVideos?: { id: string; title: string }[]
   clientId: string
   marque: string
   modele: string

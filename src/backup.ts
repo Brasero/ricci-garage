@@ -32,6 +32,10 @@ export async function importAll(file: unknown): Promise<number> {
   for (const v of f.vehicles) {
     checkBase(v, 'véhicule')
     const x = v as Vehicle
+    if (x.youtubeVideos !== undefined && (!Array.isArray(x.youtubeVideos) ||
+      x.youtubeVideos.some(video => !video || typeof video.id !== 'string' || !/^[\w-]{11}$/.test(video.id) || typeof video.title !== 'string'))) {
+      throw new Error('liens YouTube invalides dans la fiche véhicule')
+    }
     if (typeof x.clientId !== 'string' || typeof x.plate !== 'string' || !detectPlate(x.plate)) throw new Error('véhicule invalide dans le fichier (immatriculation non reconnue)')
   }
   const interventions = f.interventions === undefined ? [] : f.interventions
