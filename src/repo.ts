@@ -50,6 +50,7 @@ export async function saveVehicle(input: VehicleInput, existing?: Row<Vehicle>):
     plateNorm: normalizePlate(input.plate),
     vin: input.vin.toUpperCase().replace(/\s+/g, ''),
     ownerHistory,
+    youtubeVideos: existing?.youtubeVideos,
     id: existing?.id ?? newId(),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
@@ -272,5 +273,20 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
   const existing = await db.settings.get(SETTINGS_ID)
   const now = stamp(existing)
   await db.settings.put({ ...withDefaults(existing), ...patch, id: SETTINGS_ID, createdAt: existing?.createdAt ?? now, updatedAt: now, deletedAt: null, dirty: 1 })
+  requestSync()
+}
+
+export async function updateVehicleVideo(vehicleId: string, id: string, title: string | null) {
+  await db.transaction('rw', db.vehicles, async () => {
+    const vehicle = await db.vehicles.get(vehicleId)
+    if (!vehicle || vehicle.deletedAt) throw new Error('Véhicule introuvable.')
+    const videos = vehicle.youtubeVideos ?? []
+    if (title !== null && videos.some(v => v.id === id)) throw new Error('Cette vidéo est déjà liée à ce véhicule.')
+    const youtubeVideos = title === null ? videos.filter(v => v.id !== id) : [...videos, { id, title }]
+    const updated = { ...vehicle, youtubeVideos, updatedAt: stamp(vehicle), dirty: 1 as const }
+    // La synchronisation refuse les fiches de plus de 20 000 caractères.
+    if (title !== null && JSON.stringify(updated).length > 20_000) throw new Error('Fiche trop volumineuse. Retirez un lien ou raccourcissez les notes.')
+    await db.vehicles.put(updated)
+  })
   requestSync()
 }

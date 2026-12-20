@@ -1,3 +1,4 @@
+import { VehicleVideos } from '../atelier/VehicleVideos'
 import { noticeModels, preferredKey } from '../atelier/notices'
 import { ObdReader } from '../atelier/ObdReader'
 import { byCode, extractCodes, previousCodes } from '../atelier/obd'
@@ -343,6 +344,7 @@ function Library({
       {!online && <p className="warning">Hors connexion. Les liens externes nécessitent Internet.</p>}
       {section === 'Guides' && (
         <>
+          {original && <VehicleVideos vehicle={original} query={query} />}
           {vehicle && <Manuals vehicleId={vehicle.id} query={query} />}
           <p>
             {model && notices.length > 1 && !preferred
